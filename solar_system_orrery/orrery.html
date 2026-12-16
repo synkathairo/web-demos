@@ -1142,9 +1142,13 @@ function applyTheme(style, appearance) {
   root.style.setProperty("--accent", c.accent);
   root.style.setProperty("--accent-soft", c.accentSoft);
   root.style.setProperty("--live-dot", c.liveDot);
-  root.style.setProperty("--title-font", c.titleFont);
-  root.style.setProperty("--ui-font", c.uiFont);
-  root.style.setProperty("--mono-font", c.monoFont);
+  const isEl = state.lang === "el";
+  const elSerif = '"Palatino", "Palatino Linotype", "Times New Roman", "Noto Serif", serif';
+  const elSans = '"Helvetica Neue", "Lucida Grande", "Arial", -apple-system, sans-serif';
+  const elMono = '"Menlo", "DejaVu Sans Mono", "Consolas", monospace';
+  root.style.setProperty("--title-font", isEl ? (state.style === "flight" ? elMono : state.style === "void" ? elSans : elSerif) : c.titleFont);
+  root.style.setProperty("--ui-font", isEl ? (state.style === "atlas" ? elSerif : state.style === "flight" ? elMono : elSans) : c.uiFont);
+  root.style.setProperty("--mono-font", isEl ? elMono : c.monoFont);
   root.style.setProperty("--title-weight", c.titleWeight);
   root.style.setProperty("--radius-dock", c.radiusDock);
   root.style.setProperty("--radius-card", c.radiusCard);
@@ -2201,8 +2205,12 @@ function render(now) {
 
     if ((state.showStarLabels && state.labelMode !== "off" && s.mag <= (state.zoom >= 1.8 ? 1.8 : 1.0)) || isSelected) {
       ctx.globalAlpha = isSelected ? 0.95 : 0.42;
-      const atlasStarFont = isNoItalicLang() ? '10px "Baskerville", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "AppleMyungjo", serif' : 'italic 10px "Baskerville", Georgia, serif';
-      ctx.font = (theme.style === "atlas" ? atlasStarFont : theme.style === "flight" ? '500 9px "SF Mono", "Menlo", monospace' : "500 9.5px -apple-system, sans-serif");
+      const atlasStarFont = state.lang === "el"
+        ? 'italic 10px "Palatino", "Palatino Linotype", "Times New Roman", serif'
+        : isNoItalicLang()
+          ? '10px "Baskerville", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "AppleMyungjo", serif'
+          : 'italic 10px "Baskerville", Georgia, serif';
+      ctx.font = (theme.style === "atlas" ? atlasStarFont : theme.style === "flight" ? (state.lang === "el" ? '500 9px "Menlo", "DejaVu Sans Mono", monospace' : '500 9px "SF Mono", "Menlo", monospace') : (state.lang === "el" ? '500 9.5px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : "500 9.5px -apple-system, sans-serif"));
       ctx.fillStyle = isSelected ? theme.accent : starCol;
       const starLbl = (state.labelMode === "symbols" && s.bayer) ? s.bayer : tStar(s.name, s.bayer);
       ctx.fillText(starLbl, sx + sr + 5, sy + 3);
@@ -2575,10 +2583,14 @@ function render(now) {
   // Draw minor bodies, planets & Sun depth-sorted back-to-front
   const zoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
   const labelFont = theme.style === "atlas"
-    ? (isNoItalicLang() ? '11.5px "Baskerville", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "AppleMyungjo", serif' : 'italic 11.5px "Baskerville", Georgia, serif')
+    ? (state.lang === "el"
+      ? 'italic 11.5px "Palatino", "Palatino Linotype", "Times New Roman", serif'
+      : isNoItalicLang()
+        ? '11.5px "Baskerville", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "AppleMyungjo", serif'
+        : 'italic 11.5px "Baskerville", Georgia, serif')
     : theme.style === "flight"
-      ? '500 10px "SF Mono", Menlo, monospace'
-      : '500 11px "Avenir Next", -apple-system, sans-serif';
+      ? (state.lang === "el" ? '500 10px "Menlo", "DejaVu Sans Mono", monospace' : '500 10px "SF Mono", Menlo, monospace')
+      : (state.lang === "el" ? '500 11px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : '500 11px "Avenir Next", -apple-system, sans-serif');
 
   function drawSaturnRingHalf(rb, ringR, pCol, frontHalf) {
     if (ringR < 2.2) return;
@@ -2697,7 +2709,7 @@ function render(now) {
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fill();
     if ((state.labelMode !== "off" && mOrb >= 20) || isSelM) {
-      ctx.font = '500 9.5px "Avenir Next", -apple-system, sans-serif';
+      ctx.font = state.lang === "el" ? '500 9.5px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : '500 9.5px "Avenir Next", -apple-system, sans-serif';
       ctx.fillStyle = isSelM ? theme.accent : theme.textMuted;
       ctx.globalAlpha = isSelM ? 0.96 : 0.76;
       ctx.fillText(tBody(m.id, m.name), mx + mr + 4, my + 3);
@@ -2918,6 +2930,7 @@ function applyLang(code) {
   });
   const sel = document.getElementById("langSelect");
   if (sel && sel.value !== state.lang) sel.value = state.lang;
+  applyTheme(state.style, state.appearance);
   syncHeaderMode();
   syncSpeedLabel();
   updateInspector();
