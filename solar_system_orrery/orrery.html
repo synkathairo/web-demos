@@ -502,6 +502,17 @@
     text-transform: none;
   }
 
+  .cam-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .cam-slider-row .cam-lbl { width: 30px; flex-shrink: 0; font-weight: 500; }
+  .cam-slider-row input[type="range"] { flex: 1; }
+  .cam-slider-row .cam-val { width: 32px; text-align: right; font-family: var(--mono-font); font-size: 10.5px; color: var(--text); flex-shrink: 0; }
   input[type="range"] {
     -webkit-appearance: none;
     appearance: none;
@@ -681,6 +692,24 @@
       <button id="frameGeo">Geocentric</button>
     </div>
   </div>
+  <div>
+    <div class="pop-section-label">3D Camera</div>
+    <div class="seg-3">
+      <button id="camTop" class="active">Top</button>
+      <button id="camIso">45°</button>
+      <button id="camSide">Side</button>
+    </div>
+    <div class="cam-slider-row">
+      <span class="cam-lbl">Tilt</span>
+      <input type="range" id="tiltSlider" min="0" max="90" step="1" value="0">
+      <span class="cam-val" id="tiltVal">0°</span>
+    </div>
+    <div class="cam-slider-row">
+      <span class="cam-lbl">Spin</span>
+      <input type="range" id="yawSlider" min="0" max="360" step="1" value="0">
+      <span class="cam-val" id="yawVal">0°</span>
+    </div>
+  </div>
   <div class="pop-divider"></div>
   <div class="toggle-row" id="rowMinors">
     <span>Minor Bodies</span>
@@ -823,17 +852,61 @@ const PLANET_MOONS = [
   { id: "triton", parent: "neptune", name: "Triton", color: "#D9C8C4", lightColor: "#755D58", aAU: 0.002371, e: 0.00002, wDeg: 0.0, incDeg: 129.9, nodeDeg: 197.8, periodDays: 5.876854, L0: 155.0, retrograde: true, physRadiusAU: 0.00000905, fact: "Neptune's largest moon; orbits retrograde at 129.9° to the ecliptic." },
   { id: "charon", parent: "pluto", name: "Charon", color: "#B8AFA8", lightColor: "#635B55", aAU: 0.00013096, e: 0.0002, wDeg: 0.0, incDeg: 119.6, nodeDeg: 223.0, periodDays: 6.38723, L0: 210.0, physRadiusAU: 0.00000405, fact: "Pluto's largest moon—half Pluto's diameter; mutually tidally locked." }
 ];
+const BODY_3D = {
+  mercury: { incDeg: 7.005, nodeDeg: 48.331 },
+  venus:   { incDeg: 3.395, nodeDeg: 76.680 },
+  earth:   { incDeg: 0.0,   nodeDeg: 0.0 },
+  mars:    { incDeg: 1.850, nodeDeg: 49.558 },
+  jupiter: { incDeg: 1.303, nodeDeg: 100.464 },
+  saturn:  { incDeg: 2.489, nodeDeg: 113.665 },
+  uranus:  { incDeg: 0.773, nodeDeg: 74.006 },
+  neptune: { incDeg: 1.770, nodeDeg: 131.784 },
+  vesta:   { incDeg: 7.142, nodeDeg: 103.81 },
+  juno:    { incDeg: 12.982, nodeDeg: 169.85 },
+  ceres:   { incDeg: 10.594, nodeDeg: 80.26 },
+  pallas:  { incDeg: 34.837, nodeDeg: 173.02 },
+  pluto:   { incDeg: 17.16,  nodeDeg: 110.299 }
+};
+function bodyUnit3D(lonRad, id) {
+  const b3 = BODY_3D[id];
+  if (!b3 || b3.incDeg === 0) return { ux: Math.cos(lonRad), uy: Math.sin(lonRad), uz: 0 };
+  const inc = b3.incDeg * DEG2RAD;
+  const node = b3.nodeDeg * DEG2RAD;
+  const u = lonRad - node;
+  const cosU = Math.cos(u), sinU = Math.sin(u);
+  const cosN = Math.cos(node), sinN = Math.sin(node);
+  const cosI = Math.cos(inc), sinI = Math.sin(inc);
+  return {
+    ux: cosN * cosU - sinN * sinU * cosI,
+    uy: sinN * cosU + cosN * sinU * cosI,
+    uz: sinU * sinI
+  };
+}
+function project3D(x, y, z) {
+  const yaw = state.yawDeg * DEG2RAD;
+  const tilt = state.tiltDeg * DEG2RAD;
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+  const rx = x * cosY + y * sinY;
+  const ry = -x * sinY + y * cosY;
+  return {
+    sx: rx,
+    sy: -(ry * cosT + z * sinT),
+    depth: -ry * sinT + z * cosT
+  };
+}
 function projectOrbitalPointAU(a, e, E, wRad, incRad, nodeRad) {
   const xp = a * (Math.cos(E) - e);
   const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
   const cosW = Math.cos(wRad), sinW = Math.sin(wRad);
   const cosN = Math.cos(nodeRad), sinN = Math.sin(nodeRad);
-  const cosI = Math.cos(incRad);
+  const cosI = Math.cos(incRad), sinI = Math.sin(incRad);
   const ux = xp * cosW - yp * sinW;
   const uy = xp * sinW + yp * cosW;
   return {
     xAU: ux * cosN - uy * cosI * sinN,
-    yAU: ux * sinN + uy * cosI * cosN
+    yAU: ux * sinN + uy * cosI * cosN,
+    zAU: uy * sinI
   };
 }
 function subMoonOffsetAU(m, ms) {
@@ -849,11 +922,22 @@ function earthMoonPerigeeRad(ms) {
   return normDeg(83.3532465 + 4069.0137287 * T) * DEG2RAD;
 }
 function earthMoonOffsetAU(earthLonRad, moonAngleRad, ms) {
-  const a = 0.00257, e = 0.0549;
+  const a = 0.00257, e = 0.0549, incRad = 5.145 * DEG2RAD;
+  const T = (toJD(ms) - 2451545.0) / 36525.0;
+  const nodeRad = normDeg(125.0445 - 1934.1363 * T) * DEG2RAD;
   const mRad = earthLonRad + Math.PI + moonAngleRad;
   const wRad = earthMoonPerigeeRad(ms);
   const rAU = (a * (1 - e * e)) / (1 + e * Math.cos(mRad - wRad));
-  return { xAU: Math.cos(mRad) * rAU, yAU: Math.sin(mRad) * rAU, wRad, a, e };
+  const u = mRad - nodeRad;
+  const cosU = Math.cos(u), sinU = Math.sin(u);
+  const cosN = Math.cos(nodeRad), sinN = Math.sin(nodeRad);
+  const cosI = Math.cos(incRad), sinI = Math.sin(incRad);
+  return {
+    xAU: rAU * (cosN * cosU - sinN * sinU * cosI),
+    yAU: rAU * (sinN * cosU + cosN * sinU * cosI),
+    zAU: rAU * (sinU * sinI),
+    wRad, nodeRad, incRad, a, e
+  };
 }
 
 const canvas = document.getElementById("orrery");
@@ -925,7 +1009,9 @@ const state = {
   targetZoom: null,
   zoom: 1.0,
   panX: 0,
-  panY: 0
+  panY: 0,
+  tiltDeg: urlParams.has("tilt") && !isNaN(Number(urlParams.get("tilt"))) ? Math.max(0, Math.min(90, Math.round(Number(urlParams.get("tilt"))))) : 0,
+  yawDeg: urlParams.has("yaw") && !isNaN(Number(urlParams.get("yaw"))) ? ((Math.round(Number(urlParams.get("yaw"))) % 360) + 360) % 360 : 0
 };
 
 function currentTheme() {
@@ -1011,6 +1097,7 @@ const belt = [];
       angle: rnd() * Math.PI * 2,
       offset: (rnd() - 0.5) * 0.08,
       au: 2.25 + rnd() * 1.05,
+      inc: (rnd() - 0.5) * 14 * DEG2RAD,
       size: 0.55 + rnd() * 0.75,
       alpha: 0.08 + rnd() * 0.16
     });
@@ -1121,12 +1208,14 @@ let lastPinchDist = null;
 let dragStart = null;
 let movedEnough = false;
 
+canvas.addEventListener("contextmenu", e => e.preventDefault());
 canvas.addEventListener("pointerdown", e => {
   if (state.menuOpen) toggleMenu(false);
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 1) {
-    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+    const isOrbit = e.shiftKey || e.button === 2;
+    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY, tilt: state.tiltDeg, yaw: state.yawDeg, isOrbit };
     movedEnough = false;
   } else {
     lastPinchDist = null;
@@ -1142,14 +1231,18 @@ canvas.addEventListener("pointermove", e => {
     const dy = e.clientY - dragStart.y;
     if (Math.hypot(dx, dy) > 6) {
       movedEnough = true;
-      if (state.followTarget) {
+      if (!dragStart.isOrbit && state.followTarget) {
         state.followTarget = null;
         state.targetZoom = null;
         updateInspector();
       }
     }
-    state.panX = dragStart.panX + dx;
-    state.panY = dragStart.panY + dy;
+    if (dragStart.isOrbit) {
+      setCamera(dragStart.tilt + dy * 0.35, dragStart.yaw + dx * 0.45);
+    } else {
+      state.panX = dragStart.panX + dx;
+      state.panY = dragStart.panY + dy;
+    }
   } else if (activePointers.size === 2) {
     movedEnough = true;
     const pts = Array.from(activePointers.values());
@@ -1419,6 +1512,23 @@ function setFrame(f) {
 document.getElementById("frameHelio").addEventListener("click", () => setFrame("helio"));
 document.getElementById("frameGeo").addEventListener("click", () => setFrame("geo"));
 setFrame(state.frame);
+function setCamera(tilt, yaw) {
+  state.tiltDeg = Math.max(0, Math.min(90, Math.round(tilt)));
+  state.yawDeg = ((Math.round(yaw) % 360) + 360) % 360;
+  document.getElementById("tiltSlider").value = String(state.tiltDeg);
+  document.getElementById("tiltVal").textContent = state.tiltDeg + "°";
+  document.getElementById("yawSlider").value = String(state.yawDeg);
+  document.getElementById("yawVal").textContent = state.yawDeg + "°";
+  document.getElementById("camTop").classList.toggle("active", state.tiltDeg === 0);
+  document.getElementById("camIso").classList.toggle("active", state.tiltDeg === 45);
+  document.getElementById("camSide").classList.toggle("active", state.tiltDeg === 90);
+}
+document.getElementById("camTop").addEventListener("click", () => setCamera(0, 0));
+document.getElementById("camIso").addEventListener("click", () => setCamera(45, state.yawDeg));
+document.getElementById("camSide").addEventListener("click", () => setCamera(90, state.yawDeg));
+document.getElementById("tiltSlider").addEventListener("input", e => setCamera(Number(e.target.value), state.yawDeg));
+document.getElementById("yawSlider").addEventListener("input", e => setCamera(state.tiltDeg, Number(e.target.value)));
+setCamera(state.tiltDeg, state.yawDeg);
 
 function bindSwitch(rowId, swId, key) {
   document.getElementById(rowId).addEventListener("click", () => {
@@ -1494,6 +1604,7 @@ btnView.addEventListener("click", () => {
 btnReset.addEventListener("click", () => {
   state.followTarget = null; state.targetZoom = null;
   state.panX = 0; state.panY = 0; state.zoom = 1.0;
+  setCamera(0, 0);
   state.selectedKind = null;
   state.selectedId = null;
   updateInspector();
@@ -1721,37 +1832,31 @@ function updateInspector() {
   document.getElementById("inspM3Val").textContent = z.glyph + " " + z.abbr;
 }
 
-function strokeBodyOrbit(cx, cy, aAU, aPx, e, wBarRad, radiusFn) {
-  if (state.orbitMode === "circular") {
-    ctx.beginPath();
-    ctx.arc(cx, cy, aPx, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (state.orbitMode === "true") {
-    const bPx = aPx * Math.sqrt(1 - e * e);
-    const c = aPx * e;
-    const ex = cx - Math.cos(wBarRad) * c;
-    const ey = cy + Math.sin(wBarRad) * c;
-    ctx.beginPath();
-    ctx.ellipse(ex, ey, aPx, bPx, -wBarRad, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    const steps = 96;
-    const k = Math.sqrt(1 - e * e);
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const E = (i / steps) * Math.PI * 2;
+function strokeBodyOrbit(cx, cy, ox3, oy3, oz3, aAU, aPx, e, wBarRad, radiusFn, bodyId) {
+  const steps = 96;
+  const k = Math.sqrt(1 - e * e);
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const E = (i / steps) * Math.PI * 2;
+    let lon, rPx;
+    if (state.orbitMode === "circular") {
+      lon = E;
+      rPx = aPx;
+    } else {
       const cosE = Math.cos(E), sinE = Math.sin(E);
       const rAU = aAU * (1 - e * cosE);
-      const lon = wBarRad + Math.atan2(k * sinE, cosE - e);
-      const rPx = radiusFn(rAU);
-      const x = cx + Math.cos(lon) * rPx;
-      const y = cy - Math.sin(lon) * rPx;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+      lon = wBarRad + Math.atan2(k * sinE, cosE - e);
+      rPx = radiusFn(rAU);
     }
-    ctx.closePath();
-    ctx.stroke();
+    const u = bodyUnit3D(lon, bodyId);
+    const prj = project3D(ox3 + u.ux * rPx, oy3 + u.uy * rPx, oz3 + u.uz * rPx);
+    const x = cx + prj.sx;
+    const y = cy + prj.sy;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
   }
+  ctx.closePath();
+  ctx.stroke();
 }
 
 applyTheme(state.style, state.appearance);
@@ -1819,43 +1924,53 @@ function render(now) {
     const fVec = b => {
       const st = bodyPos(b, state.simTimeMs);
       const r = state.orbitMode === "circular" ? fMapR(st.a) : fMapR(st.r);
-      return { ...st, hx: Math.cos(st.lonRad) * r, hy: -Math.sin(st.lonRad) * r };
+      const u = bodyUnit3D(st.lonRad, b.id);
+      return { ...st, x3: u.ux * r, y3: u.uy * r, z3: u.uz * r };
     };
     const fEarth = fIsGeo ? fVec(PLANETS[2]) : null;
-    const fSunOffX = fIsGeo ? -fEarth.hx : 0;
-    const fSunOffY = fIsGeo ? -fEarth.hy : 0;
+    const fSunOffX = fIsGeo ? -fEarth.x3 : 0;
+    const fSunOffY = fIsGeo ? -fEarth.y3 : 0;
+    const fSunOffZ = fIsGeo ? -fEarth.z3 : 0;
     let tx = 0, ty = 0, foundT = false;
     const ft = state.followTarget;
     if (ft.kind === "sun") {
-      tx = fSunOffX; ty = fSunOffY; foundT = true;
+      const prj = project3D(fSunOffX, fSunOffY, fSunOffZ);
+      tx = prj.sx; ty = prj.sy; foundT = true;
     } else if (ft.kind === "body") {
       const b = [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === ft.id);
-      if (b) { const v = fVec(b); tx = fSunOffX + v.hx; ty = fSunOffY + v.hy; foundT = true; }
+      if (b) {
+        const v = fVec(b);
+        const prj = project3D(fSunOffX + v.x3, fSunOffY + v.y3, fSunOffZ + v.z3);
+        tx = prj.sx; ty = prj.sy; foundT = true;
+      }
     } else if (ft.kind === "moon") {
       const ev = fVec(PLANETS[2]);
       const m = moonPhase(state.simTimeMs);
+      let mx3, my3, mz3;
       if (state.orbitMode === "true") {
         const em = earthMoonOffsetAU(ev.lonRad, m.angleRad, state.simTimeMs);
-        tx = fSunOffX + ev.hx + em.xAU * fPxPerAU;
-        ty = fSunOffY + ev.hy - em.yAU * fPxPerAU;
+        mx3 = fSunOffX + ev.x3 + em.xAU * fPxPerAU;
+        my3 = fSunOffY + ev.y3 + em.yAU * fPxPerAU;
+        mz3 = fSunOffZ + ev.z3 + em.zAU * fPxPerAU;
       } else {
         const fZoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
         const ePr = PLANETS[2].radiusPx[state.view] * 0.82 * fZoomScale;
         const mOrb = ePr + (state.view === "inner" ? 10 : 5.5);
         const mRad = ev.lonRad + Math.PI + m.angleRad;
-        tx = fSunOffX + ev.hx + Math.cos(mRad) * mOrb;
-        ty = fSunOffY + ev.hy - Math.sin(mRad) * mOrb;
+        mx3 = fSunOffX + ev.x3 + Math.cos(mRad) * mOrb;
+        my3 = fSunOffY + ev.y3 + Math.sin(mRad) * mOrb;
+        mz3 = fSunOffZ + ev.z3;
       }
-      foundT = true;
+      const prj = project3D(mx3, my3, mz3);
+      tx = prj.sx; ty = prj.sy; foundT = true;
     } else if (ft.kind === "submoon" && state.orbitMode === "true") {
       const sm = PLANET_MOONS.find(x => x.id === ft.id);
       const pb = sm ? [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === sm.parent) : null;
       if (sm && pb) {
         const pv = fVec(pb);
         const off = subMoonOffsetAU(sm, state.simTimeMs);
-        tx = fSunOffX + pv.hx + off.xAU * fPxPerAU;
-        ty = fSunOffY + pv.hy - off.yAU * fPxPerAU;
-        foundT = true;
+        const prj = project3D(fSunOffX + pv.x3 + off.xAU * fPxPerAU, fSunOffY + pv.y3 + off.yAU * fPxPerAU, fSunOffZ + pv.z3 + off.zAU * fPxPerAU);
+        tx = prj.sx; ty = prj.sy; foundT = true;
       }
     }
     if (foundT) {
@@ -1887,18 +2002,30 @@ function render(now) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
+  const is3D = state.tiltDeg !== 0 || state.yawDeg !== 0;
+  function skyPoint(lonRad, latDeg) {
+    if (!is3D) {
+      const dist = ((latDeg + 90) / 90) * compR;
+      return { x: cx + Math.cos(lonRad) * dist, y: cy - Math.sin(lonRad) * dist, depthFade: 1 };
+    }
+    const lat = latDeg * DEG2RAD;
+    const skyR = Math.max(w, h) * 0.68;
+    const prj = project3D(Math.cos(lat) * Math.cos(lonRad) * skyR, Math.cos(lat) * Math.sin(lonRad) * skyR, Math.sin(lat) * skyR);
+    const depthFade = prj.depth >= 0 ? 1.0 : Math.max(0.22, 1 + (prj.depth / skyR) * 0.78);
+    return { x: cx + prj.sx, y: cy + prj.sy, depthFade };
+  }
+
   // Real J2000 catalog stars (tappable, softly dimmed)
   renderedStars = [];
   if (state.showStars) for (const s of ECLIPTIC_STARS) {
-    const dist = ((s.latDeg + 90) / 90) * compR;
-    const sx = cx + Math.cos(s.lonRad) * dist;
-    const sy = cy - Math.sin(s.lonRad) * dist;
+    const sp = skyPoint(s.lonRad, s.latDeg);
+    const sx = sp.x, sy = sp.y;
     if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
 
     const isSelected = state.selectedKind === "star" && state.selectedId === s.id;
     const twinkle = theme.isLight ? 1.0 : (0.86 + 0.14 * Math.sin(now * 0.0011 + s.tw));
     const sr = Math.max(0.55, 1.75 - s.mag * 0.30);
-    const alpha = (isSelected ? 1.0 : Math.max(0.14, Math.min(0.52, 0.48 - s.mag * 0.08))) * twinkle;
+    const alpha = (isSelected ? 1.0 : Math.max(0.14, Math.min(0.52, 0.48 - s.mag * 0.08))) * twinkle * (isSelected ? 1.0 : sp.depthFade);
     const starCol = theme.isLight ? "#2A241E" : s.color;
 
     if (isSelected) {
@@ -1937,28 +2064,39 @@ function render(now) {
   }
   ctx.globalAlpha = 1;
 
+  function eclPt(rad, r) {
+    const p = project3D(Math.cos(rad) * r, Math.sin(rad) * r, 0);
+    return { x: cx + p.sx, y: cy + p.sy };
+  }
+  function strokeEclRing(r) {
+    ctx.beginPath();
+    const steps = 96;
+    for (let k = 0; k <= steps; k++) {
+      const pt = eclPt((k / steps) * Math.PI * 2, r);
+      if (k === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+  }
+
   // Faint ecliptic axes & outer compass dial
   ctx.strokeStyle = theme.compass;
   ctx.globalAlpha = theme.style === "flight" ? 0.09 : 0.06;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(cx - compR, cy);
-  ctx.lineTo(cx + compR, cy);
-  ctx.moveTo(cx, cy - compR);
-  ctx.lineTo(cx, cy + compR);
+  const axW = eclPt(Math.PI, compR), axE = eclPt(0, compR);
+  const axS = eclPt(-Math.PI / 2, compR), axN = eclPt(Math.PI / 2, compR);
+  ctx.moveTo(axW.x, axW.y); ctx.lineTo(axE.x, axE.y);
+  ctx.moveTo(axS.x, axS.y); ctx.lineTo(axN.x, axN.y);
   ctx.stroke();
 
   ctx.globalAlpha = 0.24;
-  ctx.beginPath();
-  ctx.arc(cx, cy, compR, 0, Math.PI * 2);
-  ctx.stroke();
+  strokeEclRing(compR);
 
   if (theme.doubleRing) {
     ctx.globalAlpha = 0.14;
     ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.arc(cx, cy, compR + 4, 0, Math.PI * 2);
-    ctx.stroke();
+    strokeEclRing(compR + 4);
   }
 
   for (let deg = 0; deg < 360; deg += 15) {
@@ -1968,16 +2106,18 @@ function render(now) {
     const tickLen = isCard ? 7 : isMajor ? 4 : 2;
     ctx.globalAlpha = isCard ? 0.44 : isMajor ? 0.22 : 0.11;
     ctx.lineWidth = isCard ? 1.2 : 0.85;
+    const p0 = eclPt(rad, compR - tickLen), p1 = eclPt(rad, compR);
     ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(rad) * (compR - tickLen), cy - Math.sin(rad) * (compR - tickLen));
-    ctx.lineTo(cx + Math.cos(rad) * compR, cy - Math.sin(rad) * compR);
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
 
   // Non-emoji Unicode astronomical zodiac glyphs along real IAU boundaries (tappable)
   renderedZodiac = [];
-  if (state.showZodiac) {
+  const zodiacFade = state.tiltDeg <= 72 ? 1.0 : Math.max(0, 1 - (state.tiltDeg - 72) / 16);
+  if (state.showZodiac && zodiacFade > 0.02) {
     ctx.font = '13px "Apple Symbols", "STIXGeneral", "Times New Roman", serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1987,53 +2127,57 @@ function render(now) {
       const isSelZ = state.selectedKind === "zodiac" && state.selectedId === z.abbr;
 
       if (isSelZ) {
-        const startA = -z.start * DEG2RAD;
-        const endA = -nextZ.start * DEG2RAD;
-        // Translucent wedge sector from Sun to compass ring
+        const spanDeg = normDeg(nextZ.start - z.start);
+        const arcSteps = 24;
         ctx.fillStyle = theme.accent;
-        ctx.globalAlpha = theme.isLight ? 0.08 : 0.07;
+        ctx.globalAlpha = (theme.isLight ? 0.08 : 0.07) * zodiacFade;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, compR, startA, endA, true);
+        for (let k = 0; k <= arcSteps; k++) {
+          const pt = eclPt((z.start + (k / arcSteps) * spanDeg) * DEG2RAD, compR);
+          ctx.lineTo(pt.x, pt.y);
+        }
         ctx.closePath();
         ctx.fill();
 
-        // Crisp hairline sector radial outlines
         ctx.strokeStyle = theme.accent;
-        ctx.globalAlpha = 0.32;
+        ctx.globalAlpha = 0.32 * zodiacFade;
         ctx.lineWidth = 1;
+        const rA = eclPt(z.start * DEG2RAD, compR), rB = eclPt(nextZ.start * DEG2RAD, compR);
         ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(z.start * DEG2RAD) * compR, cy - Math.sin(z.start * DEG2RAD) * compR);
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(nextZ.start * DEG2RAD) * compR, cy - Math.sin(nextZ.start * DEG2RAD) * compR);
+        ctx.moveTo(cx, cy); ctx.lineTo(rA.x, rA.y);
+        ctx.moveTo(cx, cy); ctx.lineTo(rB.x, rB.y);
         ctx.stroke();
 
-        // Highlighted outer ecliptic arc
-        ctx.globalAlpha = 0.88;
+        ctx.globalAlpha = 0.88 * zodiacFade;
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(cx, cy, compR, startA, endA, true);
+        for (let k = 0; k <= arcSteps; k++) {
+          const pt = eclPt((z.start + (k / arcSteps) * spanDeg) * DEG2RAD, compR);
+          if (k === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
         ctx.stroke();
       }
 
       const bRad = z.start * DEG2RAD;
       ctx.strokeStyle = isSelZ ? theme.accent : theme.compass;
-      ctx.globalAlpha = isSelZ ? 0.85 : 0.24;
+      ctx.globalAlpha = (isSelZ ? 0.85 : 0.24) * zodiacFade;
       ctx.lineWidth = 1;
+      const bp0 = eclPt(bRad, compR), bp1 = eclPt(bRad, compR + 7);
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(bRad) * compR, cy - Math.sin(bRad) * compR);
-      ctx.lineTo(cx + Math.cos(bRad) * (compR + 7), cy - Math.sin(bRad) * (compR + 7));
+      ctx.moveTo(bp0.x, bp0.y);
+      ctx.lineTo(bp1.x, bp1.y);
       ctx.stroke();
 
       const mRad = z.mid * DEG2RAD;
       const labelR = compR + (theme.doubleRing ? 18 : 16);
-      const zx = cx + Math.cos(mRad) * labelR;
-      const zy = cy - Math.sin(mRad) * labelR;
+      const zp = eclPt(mRad, labelR);
+      const zx = zp.x, zy = zp.y;
 
       if (isSelZ) {
         ctx.strokeStyle = theme.accent;
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.78 * zodiacFade;
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.arc(zx, zy, 11, 0, Math.PI * 2);
@@ -2041,7 +2185,7 @@ function render(now) {
       }
 
       ctx.fillStyle = isSelZ ? theme.accent : theme.zodiac;
-      ctx.globalAlpha = isSelZ ? 1.0 : 0.65;
+      ctx.globalAlpha = (isSelZ ? 1.0 : 0.65) * zodiacFade;
       ctx.fillText(z.glyph, zx, zy);
       renderedZodiac.push({ ...z, x: zx, y: zy });
     }
@@ -2055,13 +2199,7 @@ function render(now) {
     if (!state.showConstellations && !isSelZ) continue;
     const pat = ZODIAC_PATTERNS[z.abbr];
     if (!pat) continue;
-    const pts = pat.stars.map(st => {
-      const dist = ((st.latDeg + 90) / 90) * compR;
-      return {
-        x: cx + Math.cos(st.lonRad) * dist,
-        y: cy - Math.sin(st.lonRad) * dist
-      };
-    });
+    const pts = pat.stars.map(st => skyPoint(st.lonRad, st.latDeg));
     ctx.strokeStyle = isSelZ ? theme.accent : theme.zodiac;
     ctx.globalAlpha = isSelZ ? 0.62 : 0.19;
     ctx.lineWidth = isSelZ ? 1.15 : 0.75;
@@ -2123,13 +2261,18 @@ function render(now) {
     const st = bodyPos(body, tMs);
     const aPx = radiusToPx(st.a);
     const drawR = state.orbitMode === "circular" ? aPx : radiusToPx(st.r);
-    return { ...st, aPx, drawR, hx: Math.cos(st.lonRad) * drawR, hy: -Math.sin(st.lonRad) * drawR };
+    const u = bodyUnit3D(st.lonRad, body.id);
+    return { ...st, aPx, drawR, x3: u.ux * drawR, y3: u.uy * drawR, z3: u.uz * drawR };
   }
 
   const earthIdx = planetList.findIndex(p => p.id === "earth");
   const earthRef = isGeo ? helioVecInteractive(PLANETS[2], earthIdx >= 0 ? earthIdx : 2, state.simTimeMs) : null;
-  const sunX = isGeo ? cx - earthRef.hx : cx;
-  const sunY = isGeo ? cy - earthRef.hy : cy;
+  const sunX3 = isGeo ? -earthRef.x3 : 0;
+  const sunY3 = isGeo ? -earthRef.y3 : 0;
+  const sunZ3 = isGeo ? -earthRef.z3 : 0;
+  const sunProj = project3D(sunX3, sunY3, sunZ3);
+  const sunX = cx + sunProj.sx;
+  const sunY = cy + sunProj.sy;
 
   if (state.view === "full") {
     const drift = (state.simTimeMs / 86400000) * 0.0022;
@@ -2137,9 +2280,10 @@ function render(now) {
     for (const b of belt) {
       const a = b.angle + drift;
       const r = radiusToPx(b.au);
+      const bp = project3D(sunX3 + Math.cos(a) * r, sunY3 + Math.sin(a) * r, sunZ3 + Math.sin(b.inc || 0) * r);
       ctx.globalAlpha = b.alpha;
       ctx.beginPath();
-      ctx.arc(sunX + Math.cos(a) * r, sunY - Math.sin(a) * r, b.size, 0, Math.PI * 2);
+      ctx.arc(cx + bp.sx, cy + bp.sy, b.size, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -2156,10 +2300,10 @@ function render(now) {
 
   function computeVisualOrbit(body, idxIfPlanet) {
     const v = helioVecInteractive(body, idxIfPlanet, state.simTimeMs);
-    const px = sunX + v.hx;
-    const py = sunY + v.hy;
+    const wx3 = sunX3 + v.x3, wy3 = sunY3 + v.y3, wz3 = sunZ3 + v.z3;
+    const prj = project3D(wx3, wy3, wz3);
     const isSelected = state.selectedKind === "body" && state.selectedId === body.id;
-    return { ...v, idxIfPlanet, x: px, y: py, isSelected };
+    return { ...v, idxIfPlanet, wx3, wy3, wz3, x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, isSelected };
   }
 
   const planetStates = planetList.map((p, idx) => computeVisualOrbit(p, idx));
@@ -2176,10 +2320,11 @@ function render(now) {
       ctx.globalAlpha = rb.isSelected ? 0.90 : isMinor ? 0.14 : (isEarth ? theme.earthOrbitAlpha : theme.orbitAlpha);
       ctx.lineWidth = rb.isSelected ? 1.5 : isMinor ? 0.65 : (isEarth ? 1.0 : 0.85);
       if (isMinor && !rb.isSelected) ctx.setLineDash([3, 4]);
-      const orbCx = (isGeo && isEarth) ? cx : sunX;
-      const orbCy = (isGeo && isEarth) ? cy : sunY;
+      const ox3 = (isGeo && isEarth) ? 0 : sunX3;
+      const oy3 = (isGeo && isEarth) ? 0 : sunY3;
+      const oz3 = (isGeo && isEarth) ? 0 : sunZ3;
       const orbWBar = (isGeo && isEarth) ? (rb.wBarRad + Math.PI) : rb.wBarRad;
-      strokeBodyOrbit(orbCx, orbCy, rb.a, rb.aPx, rb.e, orbWBar, radiusToPx);
+      strokeBodyOrbit(cx, cy, ox3, oy3, oz3, rb.a, rb.aPx, rb.e, orbWBar, radiusToPx, rb.p.id);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
@@ -2196,8 +2341,8 @@ function render(now) {
             const tMs = state.simTimeMs - frac * spanDays * 86400000;
             const ev = helioVecInteractive(PLANETS[2], earthIdx >= 0 ? earthIdx : 2, tMs);
             const pv = helioVecInteractive(rb.p, rb.idxIfPlanet, tMs);
-            const nx = cx + (pv.hx - ev.hx);
-            const ny = cy + (pv.hy - ev.hy);
+            const prj = project3D(pv.x3 - ev.x3, pv.y3 - ev.y3, pv.z3 - ev.z3);
+            const nx = cx + prj.sx, ny = cy + prj.sy;
             ctx.strokeStyle = pCol;
             ctx.globalAlpha = (1 - frac) * (rb.isSelected ? 0.88 : (theme.isLight ? 0.44 : 0.54));
             ctx.lineWidth = (rb.isSelected ? 2.1 : 1.35) * (1 - frac * 0.55);
@@ -2224,12 +2369,15 @@ function render(now) {
           const r1 = state.orbitMode === "circular"
             ? rb.aPx
             : radiusToPx(rb.a * ((1 - rb.e * rb.e) / (1 + rb.e * Math.cos(a1 - rb.wBarRad))));
+          const u0 = bodyUnit3D(a0, rb.p.id), u1 = bodyUnit3D(a1, rb.p.id);
+          const p0 = project3D(u0.ux * r0, u0.uy * r0, u0.uz * r0);
+          const p1 = project3D(u1.ux * r1, u1.uy * r1, u1.uz * r1);
           ctx.strokeStyle = pCol;
           ctx.globalAlpha = (1 - t0) * (rb.isSelected ? 0.85 : (theme.isLight ? 0.42 : 0.50));
           ctx.lineWidth = (rb.isSelected ? 2.2 : 1.45) * (1 - t0 * 0.55);
           ctx.beginPath();
-          ctx.moveTo(cx + Math.cos(a0) * r0, cy - Math.sin(a0) * r0);
-          ctx.lineTo(cx + Math.cos(a1) * r1, cy - Math.sin(a1) * r1);
+          ctx.moveTo(cx + p0.sx, cy + p0.sy);
+          ctx.lineTo(cx + p1.sx, cy + p1.sy);
           ctx.stroke();
         }
         ctx.globalAlpha = 1;
@@ -2239,7 +2387,6 @@ function render(now) {
     renderedBodies.push(rb);
   }
 
-  // Sun corona & photosphere
   const pulse = theme.isLight ? 1.0 : (1 + 0.03 * Math.sin(now * 0.0022));
   const useTrueSizes = state.orbitMode === "true" && state.trueSizes;
   const sunR = useTrueSizes
@@ -2247,31 +2394,34 @@ function render(now) {
     : (state.orbitMode === "true"
       ? Math.max(3.5, Math.min(14, pxPerAU * 0.14))
       : Math.max(6, maxR * (state.view === "inner" ? (isGeo ? 0.068 : 0.085) : (isGeo ? 0.054 : 0.066))));
-  const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.15, sunX, sunY, sunR * 3.4 * pulse);
-  sunGrad.addColorStop(0, theme.sunCore);
-  sunGrad.addColorStop(0.28, theme.sunMid);
-  sunGrad.addColorStop(0.55, theme.isLight ? "rgba(201, 126, 40, 0.22)" : "rgba(255, 174, 66, 0.30)");
-  sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-  ctx.fillStyle = sunGrad;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, sunR * 3.4 * pulse, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = theme.sunCore;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, sunR * 0.86, 0, Math.PI * 2);
-  ctx.fill();
-
   renderedSun = { x: sunX, y: sunY, r: Math.max(20, sunR * 1.8) };
-  if (state.selectedKind === "sun") {
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 1.3;
+
+  function drawSunBody() {
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.15, sunX, sunY, sunR * 3.4 * pulse);
+    sunGrad.addColorStop(0, theme.sunCore);
+    sunGrad.addColorStop(0.28, theme.sunMid);
+    sunGrad.addColorStop(0.55, theme.isLight ? "rgba(201, 126, 40, 0.22)" : "rgba(255, 174, 66, 0.30)");
+    sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = sunGrad;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, sunR + 8, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(sunX, sunY, sunR * 3.4 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.sunCore;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR * 0.86, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (state.selectedKind === "sun") {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
-  // Draw minor bodies & planets
+  // Draw minor bodies, planets & Sun depth-sorted back-to-front
   const zoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
   const labelFont = theme.style === "atlas"
     ? 'italic 11.5px "Baskerville", Georgia, serif'
@@ -2279,10 +2429,42 @@ function render(now) {
       ? '500 10px "SF Mono", Menlo, monospace'
       : '500 11px "Avenir Next", -apple-system, sans-serif';
 
-  function drawParentSubMoons(rb, pr) {
-    if (state.orbitMode !== "true") return;
+  function drawSaturnRingHalf(rb, ringR, pCol, frontHalf) {
+    if (ringR < 2.2) return;
+    const inc = 26.73 * DEG2RAD, node = 169.5 * DEG2RAD;
+    const cosN = Math.cos(node), sinN = Math.sin(node);
+    const cosI = Math.cos(inc), sinI = Math.sin(inc);
+    const steps = 40;
+    ctx.save();
+    ctx.strokeStyle = pCol;
+    ctx.globalAlpha = 0.82;
+    ctx.lineWidth = useTrueSizes ? Math.max(1.0, (0.000914 - 0.000498) * pxPerAU * 0.65) : 1.8;
+    let drawing = false;
+    ctx.beginPath();
+    for (let k = 0; k <= steps; k++) {
+      const a = (k / steps) * Math.PI * 2;
+      const ux = Math.cos(a) * ringR, uy = Math.sin(a) * ringR;
+      const rx = ux * cosN - uy * cosI * sinN;
+      const ry = ux * sinN + uy * cosI * cosN;
+      const rz = uy * sinI;
+      const p = project3D(rb.wx3 + rx, rb.wy3 + ry, rb.wz3 + rz);
+      const isFront = p.depth >= rb.depth;
+      if (isFront === frontHalf) {
+        if (!drawing) { ctx.moveTo(cx + p.sx, cy + p.sy); drawing = true; }
+        else ctx.lineTo(cx + p.sx, cy + p.sy);
+      } else {
+        drawing = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function collectParentSubMoons(rb, pr) {
+    if (state.orbitMode !== "true") return [];
     const moons = PLANET_MOONS.filter(m => m.parent === rb.p.id);
-    if (!moons.length) return;
+    const out = [];
     for (const m of moons) {
       const mOrb = m.aAU * pxPerAU;
       if (mOrb < pr + 3) continue;
@@ -2300,46 +2482,65 @@ function render(now) {
         for (let k = 0; k <= steps; k++) {
           const E = (k / steps) * Math.PI * 2;
           const pt = projectOrbitalPointAU(m.aAU, e, E, wRad, incRad, nodeRad);
-          const ox = rb.x + pt.xAU * pxPerAU;
-          const oy = rb.y - pt.yAU * pxPerAU;
-          if (k === 0) ctx.moveTo(ox, oy);
-          else ctx.lineTo(ox, oy);
+          const prj = project3D(rb.wx3 + pt.xAU * pxPerAU, rb.wy3 + pt.yAU * pxPerAU, rb.wz3 + pt.zAU * pxPerAU);
+          if (k === 0) ctx.moveTo(cx + prj.sx, cy + prj.sy);
+          else ctx.lineTo(cx + prj.sx, cy + prj.sy);
         }
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
       const off = subMoonOffsetAU(m, state.simTimeMs);
-      const mx = rb.x + off.xAU * pxPerAU;
-      const my = rb.y - off.yAU * pxPerAU;
+      const mp = project3D(rb.wx3 + off.xAU * pxPerAU, rb.wy3 + off.yAU * pxPerAU, rb.wz3 + off.zAU * pxPerAU);
       const mr = useTrueSizes ? Math.max(1.0, m.physRadiusAU * pxPerAU) : (state.view === "inner" ? 2.0 : 1.7);
+      const mx = cx + mp.sx, my = cy + mp.sy;
       renderedSubMoons.push({ m, x: mx, y: my, r: mr });
-      if (isSelM) {
-        ctx.strokeStyle = theme.accent;
-        ctx.lineWidth = 1.15;
-        ctx.beginPath();
-        ctx.arc(mx, my, Math.max(mr + 4.5, 7), 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.fillStyle = isSelM ? theme.accent : (theme.isLight ? m.lightColor : m.color);
+      out.push({ m, mx, my, mr, mOrb, isSelM, depth: mp.depth });
+    }
+    return out;
+  }
+
+  function drawSubMoonDot(item) {
+    const { m, mx, my, mr, mOrb, isSelM } = item;
+    if (isSelM) {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.15;
       ctx.beginPath();
-      ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      ctx.fill();
-      if ((state.labelMode !== "off" && mOrb >= 20) || isSelM) {
-        ctx.font = '500 9.5px "Avenir Next", -apple-system, sans-serif';
-        ctx.fillStyle = isSelM ? theme.accent : theme.textMuted;
-        ctx.globalAlpha = isSelM ? 0.96 : 0.76;
-        ctx.fillText(m.name, mx + mr + 4, my + 3);
-        ctx.globalAlpha = 1;
-      }
+      ctx.arc(mx, my, Math.max(mr + 4.5, 7), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = isSelM ? theme.accent : (theme.isLight ? m.lightColor : m.color);
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+    if ((state.labelMode !== "off" && mOrb >= 20) || isSelM) {
+      ctx.font = '500 9.5px "Avenir Next", -apple-system, sans-serif';
+      ctx.fillStyle = isSelM ? theme.accent : theme.textMuted;
+      ctx.globalAlpha = isSelM ? 0.96 : 0.76;
+      ctx.fillText(m.name, mx + mr + 4, my + 3);
+      ctx.globalAlpha = 1;
     }
   }
 
-  for (const rb of renderedBodies) {
+  const renderQueue = [
+    { kind: "sun", depth: sunProj.depth },
+    ...renderedBodies.map(rb => ({ kind: "body", rb, depth: rb.depth }))
+  ];
+  renderQueue.sort((a, b) => a.depth - b.depth);
+
+  for (const item of renderQueue) {
+    if (item.kind === "sun") {
+      drawSunBody();
+      continue;
+    }
+    const rb = item.rb;
     const isMinor = rb.p.kind === "minor";
     const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
     const pr = useTrueSizes
       ? Math.max(1.2, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
       : (rb.p.radiusPx[state.view] * (isMinor ? 0.9 : 0.82) * zoomScale);
+
+    const subMoons = collectParentSubMoons(rb, pr);
+    for (const sm of subMoons) if (sm.depth < rb.depth) drawSubMoonDot(sm);
 
     if (rb.isSelected) {
       ctx.strokeStyle = theme.accent;
@@ -2350,7 +2551,6 @@ function render(now) {
     }
 
     if (isMinor) {
-      drawParentSubMoons(rb, pr);
       ctx.save();
       ctx.fillStyle = rb.isSelected ? theme.accent : pCol;
       ctx.globalAlpha = rb.isSelected ? 1.0 : 0.86;
@@ -2365,6 +2565,7 @@ function render(now) {
       }
       ctx.restore();
       ctx.globalAlpha = 1;
+      for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
 
       if ((state.showMinorLabels && state.labelMode !== "off") || rb.isSelected) {
         const useSym = state.labelMode === "symbols";
@@ -2387,9 +2588,11 @@ function render(now) {
       ctx.globalAlpha = 1;
     }
 
+    const ringRx = rb.p.hasRings ? (useTrueSizes ? (0.000914 * pxPerAU) : (pr * 2.15)) : 0;
     if (rb.p.hasRings) {
-      const ringRx = useTrueSizes ? (0.000914 * pxPerAU) : (pr * 2.15);
-      if (ringRx >= 2.2) {
+      if (is3D) {
+        drawSaturnRingHalf(rb, ringRx, pCol, false);
+      } else if (ringRx >= 2.2) {
         ctx.save();
         ctx.translate(rb.x, rb.y);
         ctx.rotate(-0.34);
@@ -2432,6 +2635,8 @@ function render(now) {
       }
     }
 
+    if (rb.p.hasRings && is3D) drawSaturnRingHalf(rb, ringRx, pCol, true);
+
     const trueMoonPx = 0.00257 * pxPerAU;
     const showMoon = rb.p.id === "earth" && (state.orbitMode === "true" ? trueMoonPx >= pr + 3 : true);
     if (showMoon) {
@@ -2445,19 +2650,24 @@ function render(now) {
           ctx.lineWidth = moonSelected ? 1.1 : 0.75;
           ctx.beginPath();
           const steps = 64;
+          const cosN = Math.cos(em.nodeRad), sinN = Math.sin(em.nodeRad);
+          const cosI = Math.cos(em.incRad), sinI = Math.sin(em.incRad);
           for (let k = 0; k <= steps; k++) {
             const th = (k / steps) * Math.PI * 2;
             const rAU = (em.a * (1 - em.e * em.e)) / (1 + em.e * Math.cos(th - em.wRad));
-            const ox = rb.x + Math.cos(th) * rAU * pxPerAU;
-            const oy = rb.y - Math.sin(th) * rAU * pxPerAU;
-            if (k === 0) ctx.moveTo(ox, oy);
-            else ctx.lineTo(ox, oy);
+            const u = th - em.nodeRad;
+            const xAU = rAU * (cosN * Math.cos(u) - sinN * Math.sin(u) * cosI);
+            const yAU = rAU * (sinN * Math.cos(u) + cosN * Math.sin(u) * cosI);
+            const zAU = rAU * (Math.sin(u) * sinI);
+            const op = project3D(rb.wx3 + xAU * pxPerAU, rb.wy3 + yAU * pxPerAU, rb.wz3 + zAU * pxPerAU);
+            if (k === 0) ctx.moveTo(cx + op.sx, cy + op.sy);
+            else ctx.lineTo(cx + op.sx, cy + op.sy);
           }
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
-        mx = rb.x + em.xAU * pxPerAU;
-        my = rb.y - em.yAU * pxPerAU;
+        const mp = project3D(rb.wx3 + em.xAU * pxPerAU, rb.wy3 + em.yAU * pxPerAU, rb.wz3 + em.zAU * pxPerAU);
+        mx = cx + mp.sx; my = cy + mp.sy;
       } else {
         const mOrb = pr + (state.view === "inner" ? 10 : 5.5);
         if (state.showOrbits || moonSelected) {
@@ -2465,13 +2675,19 @@ function render(now) {
           ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
           ctx.lineWidth = moonSelected ? 1.1 : 0.75;
           ctx.beginPath();
-          ctx.arc(rb.x, rb.y, mOrb, 0, Math.PI * 2);
+          const steps = 40;
+          for (let k = 0; k <= steps; k++) {
+            const a = (k / steps) * Math.PI * 2;
+            const op = project3D(rb.wx3 + Math.cos(a) * mOrb, rb.wy3 + Math.sin(a) * mOrb, rb.wz3);
+            if (k === 0) ctx.moveTo(cx + op.sx, cy + op.sy);
+            else ctx.lineTo(cx + op.sx, cy + op.sy);
+          }
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
         const mRad = rb.lonRad + Math.PI + moon.angleRad;
-        mx = rb.x + Math.cos(mRad) * mOrb;
-        my = rb.y - Math.sin(mRad) * mOrb;
+        const mp = project3D(rb.wx3 + Math.cos(mRad) * mOrb, rb.wy3 + Math.sin(mRad) * mOrb, rb.wz3);
+        mx = cx + mp.sx; my = cy + mp.sy;
       }
       const mr = useTrueSizes ? Math.max(1.0, PHYS_RADIUS_AU.moon * pxPerAU) : (state.view === "inner" ? 2.3 : 1.7);
       renderedMoon = { x: mx, y: my, r: mr };
@@ -2487,7 +2703,8 @@ function render(now) {
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
       ctx.fill();
     }
-    drawParentSubMoons(rb, pr);
+
+    for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
 
     if (state.labelMode !== "off" || rb.isSelected) {
       const hideCrowded = state.orbitMode === "true" && state.view === "full" && state.zoom < 3.2 && rb.a < 2.0 && !rb.isSelected;
