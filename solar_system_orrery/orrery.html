@@ -112,8 +112,11 @@
     margin-top: 2px;
     white-space: nowrap;
   }
+  .moon-pct { display: inline-block; min-width: 3.6ch; text-align: end; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+  .moon-sep { opacity: 0.65; }
   .moon-line {
     display: inline-flex;
+    font-variant-numeric: tabular-nums;
     width: fit-content;
     max-width: 100%;
     align-items: center;
@@ -409,7 +412,7 @@
     font-family: var(--mono-font);
     font-variant-numeric: tabular-nums;
   }
-  .metric-val { font-size: 12px; font-weight: 600; }
+  .metric-val { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .metric-val.glyph-val { font-family: var(--sym-font); font-size: 13.5px; }
   .metric-lbl {
     font-family: var(--ui-font);
@@ -496,6 +499,7 @@
   }
   .speed-badge {
     font-family: var(--mono-font);
+    font-variant-numeric: tabular-nums;
     color: var(--text);
     font-weight: 600;
     letter-spacing: 0;
@@ -667,17 +671,17 @@
       <span class="kicker" id="modeLabel">SOLAR ORRERY · ELLIPTIC</span>
     </div>
     <div class="date-display" id="dateText">—</div>
-    <div class="moon-line" id="btnMoonHeader" style="cursor:pointer;pointer-events:auto;" title="Inspect Moon">
+    <div class="moon-line" id="btnMoonHeader" style="cursor:pointer;pointer-events:auto;" title="Inspect Moon" data-i18n-title="tipMoon">
       <svg class="moon-glyph" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path id="moonLitPath" d="" fill="currentColor"/></svg>
-      <span id="moonText">—</span>
+      <span class="moon-pct" id="moonPct">—</span><span class="moon-sep">·</span><span id="moonPhase">—</span>
     </div>
   </div>
   <div class="top-actions">
-    <button class="pill-toggle" id="btnView" title="Switch Full / Inner System">Full</button>
-    <button class="icon-btn" id="btnMenu" title="Theme & Display Options" aria-label="Display Options">
+    <button class="pill-toggle" id="btnView" title="Switch Full / Inner System" data-i18n-title="tipView">Full</button>
+    <button class="icon-btn" id="btnMenu" title="Theme & Display Options" data-i18n-title="tipMenu" aria-label="Display Options">
       <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>
     </button>
-    <button class="icon-btn" id="btnReset" title="Recenter View" aria-label="Reset View">
+    <button class="icon-btn" id="btnReset" title="Recenter View" data-i18n-title="tipReset" aria-label="Reset View">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
     </button>
   </div>
@@ -802,7 +806,7 @@
       <div class="insp-title-row">
         <span class="insp-title" id="inspName">Earth</span>
         <span class="insp-kind" id="inspKind">Planet</span>
-        <button class="follow-btn" id="btnFollow" title="Track &amp; Follow">Follow</button>
+        <button class="follow-btn" id="btnFollow" title="Track &amp; Follow" data-i18n-title="tipFollow">Follow</button>
       </div>
       <div class="insp-fact" id="inspFact">—</div>
     </div>
@@ -828,7 +832,7 @@
 
 <div class="hud-bottom">
   <div class="controls-row">
-    <button class="play-btn" id="btnPlay" title="Play / Pause" aria-label="Play or Pause">
+    <button class="play-btn" id="btnPlay" title="Play / Pause" data-i18n-title="tipPlay" aria-label="Play or Pause">
       <svg id="playIcon" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
     </button>
     <div class="speed-wrap">
@@ -848,9 +852,9 @@
       </div>
     </div>
     <div class="date-stepper">
-      <button class="step-btn" id="btnPrevDay" title="Previous Day" aria-label="Previous Day">‹</button>
+      <button class="step-btn" id="btnPrevDay" title="Previous Day" data-i18n-title="tipPrev" aria-label="Previous Day">‹</button>
       <input type="date" id="datePicker">
-      <button class="step-btn" id="btnNextDay" title="Next Day" aria-label="Next Day">›</button>
+      <button class="step-btn" id="btnNextDay" title="Next Day" data-i18n-title="tipNext" aria-label="Next Day">›</button>
     </div>
   </div>
 </div>
@@ -1049,6 +1053,22 @@ function tStar(name) {
 function tPhase(idx, fallback) {
   const loc = curLocale();
   return (loc && loc.phases && loc.phases[idx]) ? loc.phases[idx] : fallback;
+}
+function tFact(id, fallback) {
+  const loc = curLocale();
+  return (loc && loc.facts && loc.facts[id]) ? loc.facts[id] : fallback;
+}
+function formatDate(d) {
+  const loc = curLocale();
+  const months = (loc && loc.months) ? loc.months : ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  const fmt = (loc && loc.dateFmt) ? loc.dateFmt : "{M} {D}, {Y}";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return fmt
+    .replace("{Y}", String(d.getFullYear()))
+    .replace("{M}", months[d.getMonth()])
+    .replace("{m}", mm)
+    .replace("{D}", dd);
 }
 
 const state = {
@@ -1502,7 +1522,8 @@ const speedSlider = document.getElementById("speedSlider");
 const speedLabel = document.getElementById("speedLabel");
 const datePicker = document.getElementById("datePicker");
 const dateText = document.getElementById("dateText");
-const moonText = document.getElementById("moonText");
+const moonPctEl = document.getElementById("moonPct");
+const moonPhaseEl = document.getElementById("moonPhase");
 const moonLitPath = document.getElementById("moonLitPath");
 document.getElementById("btnMoonHeader").addEventListener("click", () => {
   if (state.selectedKind === "moon") { state.selectedKind = null; state.selectedId = null; }
@@ -1791,13 +1812,13 @@ function updateInspector() {
     document.getElementById("inspName").textContent = tBody(sm.id, sm.name);
     const moonKind = parentName ? t("moonOf", "{p} Moon").replace("{p}", parentName) : tBody("moon", "Moon");
     document.getElementById("inspKind").textContent = moonKind + (sm.retrograde ? " · " + t("retrograde", "Retrograde") : "");
-    document.getElementById("inspFact").textContent = sm.fact;
+    document.getElementById("inspFact").textContent = tFact(sm.id, sm.fact);
     document.getElementById("inspM1Lbl").textContent = t("mOrbitDist", "Orbit Dist");
-    document.getElementById("inspM1Val").textContent = Math.round(sm.aAU * 149597871).toLocaleString() + " km";
+    document.getElementById("inspM1Val").textContent = Math.round(sm.aAU * 149597871).toLocaleString() + " " + t("uKm", "km");
     document.getElementById("inspM2Lbl").textContent = t("mPeriod", "Period");
-    document.getElementById("inspM2Val").textContent = sm.periodDays < 2 ? (sm.periodDays * 24).toFixed(1) + " hr" : sm.periodDays.toFixed(2) + " d";
+    document.getElementById("inspM2Val").textContent = sm.periodDays < 2 ? (sm.periodDays * 24).toFixed(1) + " " + t("uHr", "hr") : sm.periodDays.toFixed(2) + " " + t("uD", "d");
     document.getElementById("inspM3Lbl").textContent = t("mRadius", "Radius");
-    document.getElementById("inspM3Val").textContent = Math.round(sm.physRadiusAU * 149597871).toLocaleString() + " km";
+    document.getElementById("inspM3Val").textContent = Math.round(sm.physRadiusAU * 149597871).toLocaleString() + " " + t("uKm", "km");
     return;
   }
 
@@ -1811,11 +1832,11 @@ function updateInspector() {
     badge.style.borderColor = theme.accent;
     document.getElementById("inspName").textContent = tBody("moon", "Moon");
     document.getElementById("inspKind").textContent = t("natSat", "Natural Satellite");
-    document.getElementById("inspFact").textContent = tPhase(m.phaseIdx, m.name) + " · Tidally locked to Earth (29.53d synodic cycle).";
+    document.getElementById("inspFact").textContent = tPhase(m.phaseIdx, m.name) + " · " + tFact("moon", "Tidally locked to Earth (29.53d synodic cycle).");
     document.getElementById("inspM1Lbl").textContent = t("mIllum", "Illum");
     document.getElementById("inspM1Val").textContent = m.illumPct.toFixed(1) + "%";
     document.getElementById("inspM2Lbl").textContent = t("mLunarAge", "Lunar Age");
-    document.getElementById("inspM2Val").textContent = ageDays + " d";
+    document.getElementById("inspM2Val").textContent = ageDays + " " + t("uD", "d");
     document.getElementById("inspM3Lbl").textContent = t("mElong", "Elongation");
     document.getElementById("inspM3Val").textContent = elongDeg + "°";
     return;
@@ -1831,9 +1852,9 @@ function updateInspector() {
     badge.style.borderColor = theme.sunMid;
     document.getElementById("inspName").textContent = tBody("sun", "Sun");
     document.getElementById("inspKind").textContent = t("g2vStar", "G2V Star");
-    document.getElementById("inspFact").textContent = "Center of the Solar System; 99.86% of its total mass.";
+    document.getElementById("inspFact").textContent = tFact("sun", "Center of the Solar System; 99.86% of its total mass.");
     document.getElementById("inspM1Lbl").textContent = t("mEarthDist", "Earth Dist");
-    document.getElementById("inspM1Val").textContent = earthSt.r.toFixed(3) + " AU";
+    document.getElementById("inspM1Val").textContent = earthSt.r.toFixed(3) + " " + t("uAU", "AU");
     document.getElementById("inspM2Lbl").textContent = t("mGeoLon", "Geo. Lon");
     document.getElementById("inspM2Val").textContent = geoLon.toFixed(1) + "°";
     document.getElementById("inspM3Lbl").textContent = t("mIauSky", "IAU Sky");
@@ -1857,8 +1878,8 @@ function updateInspector() {
     document.getElementById("inspName").textContent = tZodiac(z.abbr, z.name);
     document.getElementById("inspKind").textContent = t("iauZodiac", "IAU Zodiac");
     document.getElementById("inspFact").textContent = hosted.length
-      ? "Currently hosting: " + hosted.join(", ") + "."
-      : "No tracked bodies currently in this ecliptic sector.";
+      ? t("zodiacHost", "Currently hosting: {list}.").replace("{list}", hosted.join(", "))
+      : t("zodiacEmpty", "No tracked bodies currently in this ecliptic sector.");
     document.getElementById("inspM1Lbl").textContent = t("mSpan", "Span");
     document.getElementById("inspM1Val").textContent = Math.round(z.start) + "°–" + Math.round(nextZ.start) + "°";
     document.getElementById("inspM2Lbl").textContent = t("mArc", "Arc");
@@ -1903,9 +1924,9 @@ function updateInspector() {
     ? (found.p.id === "pluto" || found.p.id === "ceres" ? t("dwarf", "Dwarf Planet") : t("asteroid", "Asteroid"))
     : t("planet", "Planet");
   document.getElementById("inspKind").textContent = kindLbl;
-  document.getElementById("inspFact").textContent = found.p.fact;
+  document.getElementById("inspFact").textContent = tFact(found.p.id, found.p.fact);
   document.getElementById("inspM1Lbl").textContent = t("mSunDist", "Sun Dist");
-  document.getElementById("inspM1Val").textContent = found.r.toFixed(2) + " AU";
+  document.getElementById("inspM1Val").textContent = found.r.toFixed(2) + " " + t("uAU", "AU");
   document.getElementById("inspM2Lbl").textContent = t("mEclLon", "Ecl. Lon");
   document.getElementById("inspM2Val").textContent = found.lonDeg.toFixed(1) + "°";
   const z = constellationForLon(found.lonDeg);
@@ -2857,10 +2878,9 @@ function render(now) {
   if (now - lastHudSync > 100) {
     lastHudSync = now;
     const d = new Date(state.simTimeMs);
-    const loc = curLocale();
-    const months = (loc && loc.months) ? loc.months : ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-    dateText.textContent = months[d.getMonth()] + " " + String(d.getDate()).padStart(2, "0") + ", " + d.getFullYear();
-    moonText.textContent = tPhase(moon.phaseIdx, moon.name) + " · " + moon.illumination + "%";
+    dateText.textContent = formatDate(d);
+    moonPctEl.textContent = moon.illumination + "%";
+    moonPhaseEl.textContent = tPhase(moon.phaseIdx, moon.name);
     moonLitPath.setAttribute("d", moonPhaseSVGPath(moon.ph));
     syncDatePicker();
     if (state.selectedId) updateInspector();
@@ -2875,9 +2895,14 @@ function applyLang(code) {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = (loc && loc.dir === "rtl") ? "rtl" : "ltr";
   try { localStorage.setItem("orrery_lang", state.lang); } catch (e) {}
+  if (loc && loc.ui && loc.ui.pageTitle) document.title = loc.ui.pageTitle;
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.getAttribute("data-i18n");
     if (loc && loc.ui && loc.ui[key] != null) el.textContent = loc.ui[key];
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    const key = el.getAttribute("data-i18n-title");
+    if (loc && loc.ui && loc.ui[key] != null) el.setAttribute("title", loc.ui[key]);
   });
   const sel = document.getElementById("langSelect");
   if (sel && sel.value !== state.lang) sel.value = state.lang;
