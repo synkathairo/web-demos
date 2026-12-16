@@ -1398,8 +1398,7 @@ function startFollow(kind, id) {
   state.selectedId = id;
   state.followTarget = { kind, id };
   state.followGlide = 14;
-  const iz = Math.min(maxZoomForMode(), idealFollowZoom(kind, id));
-  if (state.zoom < iz) state.targetZoom = iz;
+  state.targetZoom = null;
   updateInspector();
 }
 
@@ -2768,7 +2767,7 @@ function render(now) {
           ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
           ctx.lineWidth = moonSelected ? 1.1 : 0.75;
           ctx.beginPath();
-          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
+          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, trueMoonPx)))));
           const cosN = Math.cos(em.nodeRad), sinN = Math.sin(em.nodeRad);
           const cosI = Math.cos(em.incRad), sinI = Math.sin(em.incRad);
           for (let k = 0; k <= steps; k++) {
