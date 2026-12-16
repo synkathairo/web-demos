@@ -699,6 +699,14 @@
       <button id="lblOff">Off</button>
     </div>
   </div>
+  <div>
+    <div class="pop-section-label">Planet Shading</div>
+    <div class="seg-3">
+      <button id="shAuto" class="active">Auto</button>
+      <button id="shShaded">Shaded</button>
+      <button id="shFlat">Flat</button>
+    </div>
+  </div>
   <div class="toggle-row" id="rowOrbits">
     <span>Orbit Lines</span>
     <span class="switch on" id="swOrbits"></span>
@@ -714,6 +722,10 @@
   <div class="toggle-row sub" id="rowConstellations">
     <span>Constellation Lines (12)</span>
     <span class="switch" id="swConstellations"></span>
+  </div>
+  <div class="toggle-row" id="rowStars">
+    <span>Background Stars</span>
+    <span class="switch on" id="swStars"></span>
   </div>
 </div>
 
@@ -793,24 +805,51 @@ const PHYS_RADIUS_AU = {
   pallas: 0.00000171, pluto: 0.00000794, moon: 0.00001161
 };
 const PLANET_MOONS = [
-  { id: "phobos", parent: "mars", name: "Phobos", color: "#C8B8A8", lightColor: "#6B5E52", aAU: 0.00006268, periodDays: 0.31891, L0: 92.0, physRadiusAU: 0.000000075, fact: "Inner Martian moon; orbits Mars in 7.7 hours—faster than Mars rotates." },
-  { id: "deimos", parent: "mars", name: "Deimos", color: "#B8AA9C", lightColor: "#6E6358", aAU: 0.00015684, periodDays: 1.26244, L0: 245.0, physRadiusAU: 0.000000041, fact: "Outer Martian moon; tiny world on a 30.3-hour orbit." },
-  { id: "io", parent: "jupiter", name: "Io", color: "#F2D16B", lightColor: "#A68224", aAU: 0.002819, periodDays: 1.769138, L0: 106.1, physRadiusAU: 0.00001218, fact: "Most volcanically active body in the Solar System; 1:2:4 Laplace resonance." },
-  { id: "europa", parent: "jupiter", name: "Europa", color: "#DCE6F0", lightColor: "#5E6E7D", aAU: 0.004486, periodDays: 3.551181, L0: 175.7, physRadiusAU: 0.00001043, fact: "Icy Galilean moon harboring a global subsurface saltwater ocean." },
-  { id: "ganymede", parent: "jupiter", name: "Ganymede", color: "#C8BFA8", lightColor: "#6B6454", aAU: 0.007155, periodDays: 7.154553, L0: 120.5, physRadiusAU: 0.00001761, fact: "Largest moon in the Solar System—bigger than Mercury—with its own magnetosphere." },
-  { id: "callisto", parent: "jupiter", name: "Callisto", color: "#9C968E", lightColor: "#57524B", aAU: 0.012585, periodDays: 16.689018, L0: 84.4, physRadiusAU: 0.00001611, fact: "Outermost Galilean moon; ancient, heavily cratered icy crust." },
-  { id: "enceladus", parent: "saturn", name: "Enceladus", color: "#EEF5FF", lightColor: "#5C6878", aAU: 0.001591, periodDays: 1.370218, L0: 199.2, physRadiusAU: 0.00000168, fact: "Bright icy moon venting water-ice geysers into Saturn's E ring." },
-  { id: "rhea", parent: "saturn", name: "Rhea", color: "#D4D2CC", lightColor: "#66635D", aAU: 0.003523, periodDays: 4.518212, L0: 358.8, physRadiusAU: 0.00000511, fact: "Saturn's second-largest moon; bright cratered ice world." },
-  { id: "titan", parent: "saturn", name: "Titan", color: "#E6B86A", lightColor: "#9E6E24", aAU: 0.008168, periodDays: 15.945421, L0: 15.6, physRadiusAU: 0.00001721, fact: "Saturn's largest moon; dense nitrogen atmosphere and liquid methane lakes." },
-  { id: "titania", parent: "uranus", name: "Titania", color: "#C9D6DE", lightColor: "#586872", aAU: 0.002914, periodDays: 8.705872, L0: 25.0, physRadiusAU: 0.00000527, fact: "Largest moon of Uranus; carved by vast icy fault canyons." },
-  { id: "oberon", parent: "uranus", name: "Oberon", color: "#B8B2B8", lightColor: "#635C63", aAU: 0.003901, periodDays: 13.463234, L0: 283.0, physRadiusAU: 0.00000509, fact: "Outermost major moon of Uranus; dark, ancient cratered surface." },
-  { id: "triton", parent: "neptune", name: "Triton", color: "#D9C8C4", lightColor: "#755D58", aAU: 0.002371, periodDays: 5.876854, L0: 155.0, retrograde: true, physRadiusAU: 0.00000905, fact: "Neptune's largest moon; orbits retrograde, likely a captured Kuiper Belt world." },
-  { id: "charon", parent: "pluto", name: "Charon", color: "#B8AFA8", lightColor: "#635B55", aAU: 0.00013096, periodDays: 6.38723, L0: 210.0, physRadiusAU: 0.00000405, fact: "Pluto's largest moon—half Pluto's diameter; mutually tidally locked." }
+  { id: "phobos", parent: "mars", name: "Phobos", color: "#C8B8A8", lightColor: "#6B5E52", aAU: 0.00006268, e: 0.0151, wDeg: 150.0, incDeg: 25.2, nodeDeg: 82.9, periodDays: 0.31891, L0: 92.0, physRadiusAU: 0.000000075, fact: "Inner Martian moon; orbits Mars in 7.7 hours—faster than Mars rotates." },
+  { id: "deimos", parent: "mars", name: "Deimos", color: "#B8AA9C", lightColor: "#6E6358", aAU: 0.00015684, e: 0.0003, wDeg: 260.0, incDeg: 25.2, nodeDeg: 82.9, periodDays: 1.26244, L0: 245.0, physRadiusAU: 0.000000041, fact: "Outer Martian moon; tiny world on a 30.3-hour orbit." },
+  { id: "io", parent: "jupiter", name: "Io", color: "#F2D16B", lightColor: "#A68224", aAU: 0.002819, e: 0.0041, wDeg: 84.1, incDeg: 2.2, nodeDeg: 337.9, periodDays: 1.769138, L0: 106.1, physRadiusAU: 0.00001218, fact: "Most volcanically active body in the Solar System; 1:2:4 Laplace resonance." },
+  { id: "europa", parent: "jupiter", name: "Europa", color: "#DCE6F0", lightColor: "#5E6E7D", aAU: 0.004486, e: 0.0094, wDeg: 88.9, incDeg: 2.2, nodeDeg: 337.9, periodDays: 3.551181, L0: 175.7, physRadiusAU: 0.00001043, fact: "Icy Galilean moon harboring a global subsurface saltwater ocean." },
+  { id: "ganymede", parent: "jupiter", name: "Ganymede", color: "#C8BFA8", lightColor: "#6B6454", aAU: 0.007155, e: 0.0013, wDeg: 192.4, incDeg: 2.2, nodeDeg: 337.9, periodDays: 7.154553, L0: 120.5, physRadiusAU: 0.00001761, fact: "Largest moon in the Solar System—bigger than Mercury—with its own magnetosphere." },
+  { id: "callisto", parent: "jupiter", name: "Callisto", color: "#9C968E", lightColor: "#57524B", aAU: 0.012585, e: 0.0074, wDeg: 52.6, incDeg: 2.2, nodeDeg: 337.9, periodDays: 16.689018, L0: 84.4, physRadiusAU: 0.00001611, fact: "Outermost Galilean moon; ancient, heavily cratered icy crust." },
+  { id: "enceladus", parent: "saturn", name: "Enceladus", color: "#EEF5FF", lightColor: "#5C6878", aAU: 0.001591, e: 0.0047, wDeg: 0.0, incDeg: 26.7, nodeDeg: 169.5, periodDays: 1.370218, L0: 199.2, physRadiusAU: 0.00000168, fact: "Bright icy moon venting water-ice geysers into Saturn's E ring." },
+  { id: "rhea", parent: "saturn", name: "Rhea", color: "#D4D2CC", lightColor: "#66635D", aAU: 0.003523, e: 0.0013, wDeg: 241.0, incDeg: 26.7, nodeDeg: 169.5, periodDays: 4.518212, L0: 358.8, physRadiusAU: 0.00000511, fact: "Saturn's second-largest moon; bright cratered ice world." },
+  { id: "titan", parent: "saturn", name: "Titan", color: "#E6B86A", lightColor: "#9E6E24", aAU: 0.008168, e: 0.0288, wDeg: 180.5, incDeg: 26.7, nodeDeg: 169.5, periodDays: 15.945421, L0: 15.6, physRadiusAU: 0.00001721, fact: "Saturn's largest moon; dense nitrogen atmosphere and liquid methane lakes." },
+  { id: "titania", parent: "uranus", name: "Titania", color: "#C9D6DE", lightColor: "#586872", aAU: 0.002914, e: 0.0011, wDeg: 284.4, incDeg: 97.8, nodeDeg: 167.8, periodDays: 8.705872, L0: 25.0, physRadiusAU: 0.00000527, fact: "Largest moon of Uranus; orbits nearly edge-on to the ecliptic (97.8° tilt)." },
+  { id: "oberon", parent: "uranus", name: "Oberon", color: "#B8B2B8", lightColor: "#635C63", aAU: 0.003901, e: 0.0014, wDeg: 104.4, incDeg: 97.8, nodeDeg: 167.8, periodDays: 13.463234, L0: 283.0, physRadiusAU: 0.00000509, fact: "Outermost major moon of Uranus; shares Uranus's 97.8° sideways tilt." },
+  { id: "triton", parent: "neptune", name: "Triton", color: "#D9C8C4", lightColor: "#755D58", aAU: 0.002371, e: 0.00002, wDeg: 0.0, incDeg: 129.9, nodeDeg: 197.8, periodDays: 5.876854, L0: 155.0, retrograde: true, physRadiusAU: 0.00000905, fact: "Neptune's largest moon; orbits retrograde at 129.9° to the ecliptic." },
+  { id: "charon", parent: "pluto", name: "Charon", color: "#B8AFA8", lightColor: "#635B55", aAU: 0.00013096, e: 0.0002, wDeg: 0.0, incDeg: 119.6, nodeDeg: 223.0, periodDays: 6.38723, L0: 210.0, physRadiusAU: 0.00000405, fact: "Pluto's largest moon—half Pluto's diameter; mutually tidally locked." }
 ];
-function subMoonAngleRad(m, ms) {
+function projectOrbitalPointAU(a, e, E, wRad, incRad, nodeRad) {
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const cosW = Math.cos(wRad), sinW = Math.sin(wRad);
+  const cosN = Math.cos(nodeRad), sinN = Math.sin(nodeRad);
+  const cosI = Math.cos(incRad);
+  const ux = xp * cosW - yp * sinW;
+  const uy = xp * sinW + yp * cosW;
+  return {
+    xAU: ux * cosN - uy * cosI * sinN,
+    yAU: ux * sinN + uy * cosI * cosN
+  };
+}
+function subMoonOffsetAU(m, ms) {
   const days = toJD(ms) - 2451545.0;
-  const dir = m.retrograde ? -1 : 1;
-  return normDeg(m.L0 + dir * (days / m.periodDays) * 360) * DEG2RAD;
+  const M = normDeg(m.L0 + (days / m.periodDays) * 360) * DEG2RAD;
+  const e = m.e || 0;
+  let E = M;
+  for (let k = 0; k < 4; k++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return projectOrbitalPointAU(m.aAU, e, E, (m.wDeg || 0) * DEG2RAD, (m.incDeg || 0) * DEG2RAD, (m.nodeDeg || 0) * DEG2RAD);
+}
+function earthMoonPerigeeRad(ms) {
+  const T = (toJD(ms) - 2451545.0) / 36525.0;
+  return normDeg(83.3532465 + 4069.0137287 * T) * DEG2RAD;
+}
+function earthMoonOffsetAU(earthLonRad, moonAngleRad, ms) {
+  const a = 0.00257, e = 0.0549;
+  const mRad = earthLonRad + Math.PI + moonAngleRad;
+  const wRad = earthMoonPerigeeRad(ms);
+  const rAU = (a * (1 - e * e)) / (1 + e * Math.cos(mRad - wRad));
+  return { xAU: Math.cos(mRad) * rAU, yAU: Math.sin(mRad) * rAU, wRad, a, e };
 }
 
 const canvas = document.getElementById("orrery");
@@ -870,6 +909,8 @@ const state = {
   showTrails: qpBool("trails", true),
   showZodiac: qpBool("zodiac", true),
   showConstellations: qpBool("constellations", false),
+  showStars: qpBool("stars", true),
+  planetShading: qpStr("shading", ["auto", "shaded", "flat"], "auto"),
   menuOpen: false,
   selectedKind: null, // "body" | "sun" | "moon" | "zodiac" | "star"
   selectedId: null,
@@ -1294,32 +1335,6 @@ const dateText = document.getElementById("dateText");
 const moonText = document.getElementById("moonText");
 const moonLitPath = document.getElementById("moonLitPath");
 document.getElementById("btnMoonHeader").addEventListener("click", () => {
-  const followBtn = document.getElementById("btnFollow");
-  const canFollow = ["body", "sun", "moon", "submoon"].includes(state.selectedKind);
-  followBtn.classList.toggle("hidden", !canFollow);
-  const isFollowingThis = !!(state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId);
-  followBtn.classList.toggle("active", isFollowingThis);
-  followBtn.textContent = isFollowingThis ? "Following" : "Follow";
-
-  if (state.selectedKind === "submoon") {
-    const sm = PLANET_MOONS.find(m => m.id === state.selectedId);
-    if (!sm) { inspector.classList.remove("show"); return; }
-    const parentBody = [...PLANETS, ...MINOR_BODIES].find(b => b.id === sm.parent);
-    const col = theme.isLight ? sm.lightColor : sm.color;
-    badge.textContent = "○";
-    badge.style.color = col;
-    badge.style.borderColor = col;
-    document.getElementById("inspName").textContent = sm.name;
-    document.getElementById("inspKind").textContent = (parentBody ? parentBody.name + " Moon" : "Moon") + (sm.retrograde ? " · Retrograde" : "");
-    document.getElementById("inspFact").textContent = sm.fact;
-    document.getElementById("inspM1Lbl").textContent = "Orbit Dist";
-    document.getElementById("inspM1Val").textContent = Math.round(sm.aAU * 149597871).toLocaleString() + " km";
-    document.getElementById("inspM2Lbl").textContent = "Period";
-    document.getElementById("inspM2Val").textContent = sm.periodDays < 2 ? (sm.periodDays * 24).toFixed(1) + " hr" : sm.periodDays.toFixed(2) + " d";
-    document.getElementById("inspM3Lbl").textContent = "Radius";
-    document.getElementById("inspM3Val").textContent = Math.round(sm.physRadiusAU * 149597871).toLocaleString() + " km";
-    return;
-  }
   if (state.selectedKind === "moon") { state.selectedKind = null; state.selectedId = null; }
   else { state.selectedKind = "moon"; state.selectedId = "moon"; }
   updateInspector();
@@ -1422,12 +1437,24 @@ bindSwitch("rowOrbits", "swOrbits", "showOrbits");
 bindSwitch("rowTrails", "swTrails", "showTrails");
 bindSwitch("rowZodiac", "swZodiac", "showZodiac");
 bindSwitch("rowConstellations", "swConstellations", "showConstellations");
+bindSwitch("rowStars", "swStars", "showStars");
+function setPlanetShading(mode) {
+  state.planetShading = mode;
+  document.getElementById("shAuto").classList.toggle("active", mode === "auto");
+  document.getElementById("shShaded").classList.toggle("active", mode === "shaded");
+  document.getElementById("shFlat").classList.toggle("active", mode === "flat");
+}
+document.getElementById("shAuto").addEventListener("click", () => setPlanetShading("auto"));
+document.getElementById("shShaded").addEventListener("click", () => setPlanetShading("shaded"));
+document.getElementById("shFlat").addEventListener("click", () => setPlanetShading("flat"));
+setPlanetShading(state.planetShading);
 document.getElementById("swMinors").classList.toggle("on", state.showMinors);
 document.getElementById("swMinorLabels").classList.toggle("on", state.showMinorLabels);
 document.getElementById("swOrbits").classList.toggle("on", state.showOrbits);
 document.getElementById("swTrails").classList.toggle("on", state.showTrails);
 document.getElementById("swZodiac").classList.toggle("on", state.showZodiac);
 document.getElementById("swConstellations").classList.toggle("on", state.showConstellations);
+document.getElementById("swStars").classList.toggle("on", state.showStars);
 speedSlider.value = String(state.daysPerSec);
 speedLabel.textContent = state.daysPerSec === 0 ? "Paused" : (state.daysPerSec > 0 ? "+" : "") + state.daysPerSec + " d/s";
 
@@ -1466,7 +1493,7 @@ btnReset.addEventListener("click", () => {
 });
 document.getElementById("rowTrueSizes").addEventListener("click", () => {
   state.trueSizes = !state.trueSizes;
-  syncControls();
+  syncHeaderMode();
 });
 document.getElementById("btnFollow").addEventListener("click", () => {
   if (!state.selectedKind || !state.selectedId) return;
@@ -1550,6 +1577,33 @@ function updateInspector() {
   }
   const theme = currentTheme();
   const badge = document.getElementById("inspBadge");
+  const followBtn = document.getElementById("btnFollow");
+  const canFollow = ["body", "sun", "moon", "submoon"].includes(state.selectedKind);
+  followBtn.classList.toggle("hidden", !canFollow);
+  const isFollowingThis = !!(state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId);
+  followBtn.classList.toggle("active", isFollowingThis);
+  followBtn.textContent = isFollowingThis ? "Following" : "Follow";
+
+  if (state.selectedKind === "submoon") {
+    const sm = PLANET_MOONS.find(m => m.id === state.selectedId);
+    if (!sm) { inspector.classList.remove("visible"); return; }
+    const parentBody = [...PLANETS, ...MINOR_BODIES].find(b => b.id === sm.parent);
+    const col = theme.isLight ? sm.lightColor : sm.color;
+    inspector.classList.add("visible");
+    badge.textContent = "○";
+    badge.style.color = col;
+    badge.style.borderColor = col;
+    document.getElementById("inspName").textContent = sm.name;
+    document.getElementById("inspKind").textContent = (parentBody ? parentBody.name + " Moon" : "Moon") + (sm.retrograde ? " · Retrograde" : "");
+    document.getElementById("inspFact").textContent = sm.fact;
+    document.getElementById("inspM1Lbl").textContent = "Orbit Dist";
+    document.getElementById("inspM1Val").textContent = Math.round(sm.aAU * 149597871).toLocaleString() + " km";
+    document.getElementById("inspM2Lbl").textContent = "Period";
+    document.getElementById("inspM2Val").textContent = sm.periodDays < 2 ? (sm.periodDays * 24).toFixed(1) + " hr" : sm.periodDays.toFixed(2) + " d";
+    document.getElementById("inspM3Lbl").textContent = "Radius";
+    document.getElementById("inspM3Val").textContent = Math.round(sm.physRadiusAU * 149597871).toLocaleString() + " km";
+    return;
+  }
 
   if (state.selectedKind === "moon") {
     const m = moonPhase(state.simTimeMs);
@@ -1773,24 +1827,27 @@ function render(now) {
     } else if (ft.kind === "moon") {
       const ev = fVec(PLANETS[2]);
       const m = moonPhase(state.simTimeMs);
-      const fZoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
-      const ePr = (state.orbitMode === "true" && state.trueSizes)
-        ? Math.max(1.2, PHYS_RADIUS_AU.earth * fPxPerAU)
-        : PLANETS[2].radiusPx[state.view] * 0.82 * fZoomScale;
-      const mOrb = state.orbitMode === "true" ? 0.00257 * fPxPerAU : (ePr + (state.view === "inner" ? 10 : 5.5));
-      const mRad = ev.lonRad + Math.PI + m.angleRad;
-      tx = fSunOffX + ev.hx + Math.cos(mRad) * mOrb;
-      ty = fSunOffY + ev.hy - Math.sin(mRad) * mOrb;
+      if (state.orbitMode === "true") {
+        const em = earthMoonOffsetAU(ev.lonRad, m.angleRad, state.simTimeMs);
+        tx = fSunOffX + ev.hx + em.xAU * fPxPerAU;
+        ty = fSunOffY + ev.hy - em.yAU * fPxPerAU;
+      } else {
+        const fZoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
+        const ePr = PLANETS[2].radiusPx[state.view] * 0.82 * fZoomScale;
+        const mOrb = ePr + (state.view === "inner" ? 10 : 5.5);
+        const mRad = ev.lonRad + Math.PI + m.angleRad;
+        tx = fSunOffX + ev.hx + Math.cos(mRad) * mOrb;
+        ty = fSunOffY + ev.hy - Math.sin(mRad) * mOrb;
+      }
       foundT = true;
     } else if (ft.kind === "submoon" && state.orbitMode === "true") {
       const sm = PLANET_MOONS.find(x => x.id === ft.id);
       const pb = sm ? [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === sm.parent) : null;
       if (sm && pb) {
         const pv = fVec(pb);
-        const ang = subMoonAngleRad(sm, state.simTimeMs);
-        const mOrb = sm.aAU * fPxPerAU;
-        tx = fSunOffX + pv.hx + Math.cos(ang) * mOrb;
-        ty = fSunOffY + pv.hy - Math.sin(ang) * mOrb;
+        const off = subMoonOffsetAU(sm, state.simTimeMs);
+        tx = fSunOffX + pv.hx + off.xAU * fPxPerAU;
+        ty = fSunOffY + pv.hy - off.yAU * fPxPerAU;
         foundT = true;
       }
     }
@@ -1825,7 +1882,7 @@ function render(now) {
 
   // Real J2000 catalog stars (tappable, softly dimmed)
   renderedStars = [];
-  for (const s of ECLIPTIC_STARS) {
+  if (state.showStars) for (const s of ECLIPTIC_STARS) {
     const dist = ((s.latDeg + 90) / 90) * compR;
     const sx = cx + Math.cos(s.lonRad) * dist;
     const sy = cy - Math.sin(s.lonRad) * dist;
@@ -2222,18 +2279,30 @@ function render(now) {
       const mOrb = m.aAU * pxPerAU;
       if (mOrb < pr + 3) continue;
       const isSelM = state.selectedKind === "submoon" && state.selectedId === m.id;
+      const wRad = (m.wDeg || 0) * DEG2RAD;
+      const incRad = (m.incDeg || 0) * DEG2RAD;
+      const nodeRad = (m.nodeDeg || 0) * DEG2RAD;
+      const e = m.e || 0;
       if (state.showOrbits || isSelM) {
         ctx.strokeStyle = isSelM ? theme.accent : theme.orbit;
         ctx.globalAlpha = isSelM ? 0.65 : 0.24;
         ctx.lineWidth = isSelM ? 1.0 : 0.65;
         ctx.beginPath();
-        ctx.arc(rb.x, rb.y, mOrb, 0, Math.PI * 2);
+        const steps = 48;
+        for (let k = 0; k <= steps; k++) {
+          const E = (k / steps) * Math.PI * 2;
+          const pt = projectOrbitalPointAU(m.aAU, e, E, wRad, incRad, nodeRad);
+          const ox = rb.x + pt.xAU * pxPerAU;
+          const oy = rb.y - pt.yAU * pxPerAU;
+          if (k === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+        }
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      const ang = subMoonAngleRad(m, state.simTimeMs);
-      const mx = rb.x + Math.cos(ang) * mOrb;
-      const my = rb.y - Math.sin(ang) * mOrb;
+      const off = subMoonOffsetAU(m, state.simTimeMs);
+      const mx = rb.x + off.xAU * pxPerAU;
+      const my = rb.y - off.yAU * pxPerAU;
       const mr = useTrueSizes ? Math.max(1.0, m.physRadiusAU * pxPerAU) : (state.view === "inner" ? 2.0 : 1.7);
       renderedSubMoons.push({ m, x: mx, y: my, r: mr });
       if (isSelM) {
@@ -2275,11 +2344,17 @@ function render(now) {
     if (isMinor) {
       drawParentSubMoons(rb, pr);
       ctx.save();
-      ctx.translate(rb.x, rb.y);
-      ctx.rotate(Math.PI / 4);
       ctx.fillStyle = rb.isSelected ? theme.accent : pCol;
       ctx.globalAlpha = rb.isSelected ? 1.0 : 0.86;
-      ctx.fillRect(-pr, -pr, pr * 2, pr * 2);
+      if (useTrueSizes) {
+        ctx.beginPath();
+        ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.translate(rb.x, rb.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-pr, -pr, pr * 2, pr * 2);
+      }
       ctx.restore();
       ctx.globalAlpha = 1;
 
@@ -2321,12 +2396,13 @@ function render(now) {
       }
     }
 
-    if (theme.isLight) {
+    const useShaded = state.planetShading === "shaded" || (state.planetShading === "auto" && !theme.isLight);
+    if (!useShaded) {
       ctx.fillStyle = pCol;
       ctx.beginPath();
       ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = "rgba(30, 26, 21, 0.35)";
+      ctx.strokeStyle = theme.isLight ? "rgba(30, 26, 21, 0.35)" : "rgba(255, 255, 255, 0.22)";
       ctx.lineWidth = 0.8;
       ctx.stroke();
     } else {
@@ -2336,31 +2412,59 @@ function render(now) {
       const bodyGrad = ctx.createRadialGradient(litX, litY, pr * 0.12, rb.x, rb.y, pr * 1.15);
       bodyGrad.addColorStop(0, "#ffffff");
       bodyGrad.addColorStop(0.28, pCol);
-      bodyGrad.addColorStop(1, "#0d0f18");
+      bodyGrad.addColorStop(1, theme.isLight ? "rgba(28, 22, 16, 0.72)" : "#0d0f18");
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
       ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
       ctx.fill();
+      if (theme.isLight) {
+        ctx.strokeStyle = "rgba(30, 26, 21, 0.22)";
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
+      }
     }
 
     const trueMoonPx = 0.00257 * pxPerAU;
     const showMoon = rb.p.id === "earth" && (state.orbitMode === "true" ? trueMoonPx >= pr + 3 : true);
     if (showMoon) {
-      const mOrb = state.orbitMode === "true" ? trueMoonPx : (pr + (state.view === "inner" ? 10 : 5.5));
       const moonSelected = state.selectedKind === "moon";
-      if (state.showOrbits || moonSelected) {
-        ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
-        ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
-        ctx.lineWidth = moonSelected ? 1.1 : 0.75;
-        ctx.beginPath();
-        ctx.arc(rb.x, rb.y, mOrb, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+      let mx, my;
+      if (state.orbitMode === "true") {
+        const em = earthMoonOffsetAU(rb.lonRad, moon.angleRad, state.simTimeMs);
+        if (state.showOrbits || moonSelected) {
+          ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
+          ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
+          ctx.lineWidth = moonSelected ? 1.1 : 0.75;
+          ctx.beginPath();
+          const steps = 64;
+          for (let k = 0; k <= steps; k++) {
+            const th = (k / steps) * Math.PI * 2;
+            const rAU = (em.a * (1 - em.e * em.e)) / (1 + em.e * Math.cos(th - em.wRad));
+            const ox = rb.x + Math.cos(th) * rAU * pxPerAU;
+            const oy = rb.y - Math.sin(th) * rAU * pxPerAU;
+            if (k === 0) ctx.moveTo(ox, oy);
+            else ctx.lineTo(ox, oy);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        mx = rb.x + em.xAU * pxPerAU;
+        my = rb.y - em.yAU * pxPerAU;
+      } else {
+        const mOrb = pr + (state.view === "inner" ? 10 : 5.5);
+        if (state.showOrbits || moonSelected) {
+          ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
+          ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
+          ctx.lineWidth = moonSelected ? 1.1 : 0.75;
+          ctx.beginPath();
+          ctx.arc(rb.x, rb.y, mOrb, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        const mRad = rb.lonRad + Math.PI + moon.angleRad;
+        mx = rb.x + Math.cos(mRad) * mOrb;
+        my = rb.y - Math.sin(mRad) * mOrb;
       }
-
-      const mRad = rb.lonRad + Math.PI + moon.angleRad;
-      const mx = rb.x + Math.cos(mRad) * mOrb;
-      const my = rb.y - Math.sin(mRad) * mOrb;
       const mr = useTrueSizes ? Math.max(1.0, PHYS_RADIUS_AU.moon * pxPerAU) : (state.view === "inner" ? 2.3 : 1.7);
       renderedMoon = { x: mx, y: my, r: mr };
       if (moonSelected) {
