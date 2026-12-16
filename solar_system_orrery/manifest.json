@@ -11,6 +11,12 @@
   "theme_color": "#070709",
   "icons": [
     {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20128%20128%22%3E%3Crect%20width=%22128%22%20height=%22128%22%20fill=%22%23070709%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2264%22%20r=%2246%22%20fill=%22none%22%20stroke=%22%23c9a96e%22%20stroke-opacity=%220.35%22%20stroke-width=%222.5%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2264%22%20r=%2229%22%20fill=%22none%22%20stroke=%22%23c9a96e%22%20stroke-opacity=%220.55%22%20stroke-width=%222.5%22/%3E%3Ccircle%20cx=%2264%22%20cy=%2264%22%20r=%2212%22%20fill=%22%23f3d488%22/%3E%3Ccircle%20cx=%2290.9%22%20cy=%2253.1%22%20r=%225.5%22%20fill=%22%235da9e9%22/%3E%3Ccircle%20cx=%2233.2%22%20cy=%2229.8%22%20r=%225.5%22%20fill=%22%23d97248%22/%3E%3Ccircle%20cx=%2288.4%22%20cy=%22103.0%22%20r=%224.5%22%20fill=%22%23e4c88c%22/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
