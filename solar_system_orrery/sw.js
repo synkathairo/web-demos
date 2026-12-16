@@ -1,5 +1,5 @@
-const CACHE_NAME = "orrery-offline-v1";
-const PRECACHE_URLS = ["./", "./index.html", "./orrery.html", "./i18n.js", "./manifest.json", "./icon.png"];
+const CACHE_NAME = "orrery-offline-v2";
+const PRECACHE_URLS = ["./orrery.html", "./i18n.js", "./manifest.json", "./icon.png", "./icon-192.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
@@ -20,15 +20,15 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      if (cached) return cached;
-      return fetch(event.request).then(resp => {
-        if (resp && resp.status === 200 && resp.type === "basic") {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-        }
-        return resp;
-      }).catch(() => caches.match("./index.html") || caches.match("./orrery.html"));
-    })
+    fetch(event.request).then(resp => {
+      if (resp && resp.status === 200 && resp.type === "basic") {
+        const copy = resp.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+      }
+      return resp;
+    }).catch(() =>
+      caches.match(event.request, { ignoreSearch: true })
+        .then(cached => cached || caches.match("./orrery.html"))
+    )
   );
 });
