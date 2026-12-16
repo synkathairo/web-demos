@@ -1914,14 +1914,41 @@ function updateInspector() {
   document.getElementById("inspM3Val").textContent = z.glyph + " " + z.abbr;
 }
 
-function strokeBodyOrbit(cx, cy, ox3, oy3, oz3, aAU, aPx, e, wBarRad, radiusFn, bodyId) {
-  const steps = 96;
+function strokeAdaptiveSegment(evalPt, t0, t1, p0, p1, viewW, viewH, stateObj, maxDepth) {
+  const minX = p0.x < p1.x ? p0.x : p1.x;
+  const maxX = p0.x > p1.x ? p0.x : p1.x;
+  const minY = p0.y < p1.y ? p0.y : p1.y;
+  const maxY = p0.y > p1.y ? p0.y : p1.y;
+  const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const pad = 0.14 * segLen + 36;
+  if (maxX + pad < 0 || minX - pad > viewW || maxY + pad < 0 || minY - pad > viewH) {
+    stateObj.drawing = false;
+    return;
+  }
+  if (maxDepth > 0 && segLen > 1.5) {
+    const tm = (t0 + t1) * 0.5;
+    const pm = evalPt(tm);
+    const dev = Math.hypot(pm.x - (p0.x + p1.x) * 0.5, pm.y - (p0.y + p1.y) * 0.5);
+    if (dev > 0.22) {
+      strokeAdaptiveSegment(evalPt, t0, tm, p0, pm, viewW, viewH, stateObj, maxDepth - 1);
+      strokeAdaptiveSegment(evalPt, tm, t1, pm, p1, viewW, viewH, stateObj, maxDepth - 1);
+      return;
+    }
+  }
+  if (!stateObj.drawing) {
+    ctx.moveTo(p0.x, p0.y);
+    stateObj.drawing = true;
+  }
+  ctx.lineTo(p1.x, p1.y);
+}
+
+function strokeBodyOrbit(cx, cy, ox3, oy3, oz3, aAU, aPx, e, wBarRad, radiusFn, bodyId, viewW, viewH) {
+  const baseSteps = 64;
   const k = Math.sqrt(1 - e * e);
-  ctx.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const E = (i / steps) * Math.PI * 2;
+  const isCirc = state.orbitMode === "circular";
+  function evalPt(E) {
     let lon, rPx;
-    if (state.orbitMode === "circular") {
+    if (isCirc) {
       lon = E;
       rPx = aPx;
     } else {
@@ -1932,12 +1959,19 @@ function strokeBodyOrbit(cx, cy, ox3, oy3, oz3, aAU, aPx, e, wBarRad, radiusFn, 
     }
     const u = bodyUnit3D(lon, bodyId);
     const prj = project3D(ox3 + u.ux * rPx, oy3 + u.uy * rPx, oz3 + u.uz * rPx);
-    const x = cx + prj.sx;
-    const y = cy + prj.sy;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    return { x: cx + prj.sx, y: cy + prj.sy };
   }
-  ctx.closePath();
+  ctx.beginPath();
+  const st = { drawing: false };
+  let prevE = 0;
+  let prevPt = evalPt(0);
+  for (let i = 1; i <= baseSteps; i++) {
+    const E = (i / baseSteps) * Math.PI * 2;
+    const pt = evalPt(E);
+    strokeAdaptiveSegment(evalPt, prevE, E, prevPt, pt, viewW, viewH, st, 12);
+    prevE = E;
+    prevPt = pt;
+  }
   ctx.stroke();
 }
 
@@ -2406,7 +2440,7 @@ function render(now) {
       const oy3 = (isGeo && isEarth) ? 0 : sunY3;
       const oz3 = (isGeo && isEarth) ? 0 : sunZ3;
       const orbWBar = (isGeo && isEarth) ? (rb.wBarRad + Math.PI) : rb.wBarRad;
-      strokeBodyOrbit(cx, cy, ox3, oy3, oz3, rb.a, rb.aPx, rb.e, orbWBar, radiusToPx, rb.p.id);
+      strokeBodyOrbit(cx, cy, ox3, oy3, oz3, rb.a, rb.aPx, rb.e, orbWBar, radiusToPx, rb.p.id, w, h);
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
     }
@@ -2440,27 +2474,30 @@ function render(now) {
       } else {
         const trailDeg = state.view === "inner" ? 60 : 46;
         const segs = 18;
+        const isCirc = state.orbitMode === "circular";
+        const pLat = rb.a * (1 - rb.e * rb.e);
+        function evalTrailPt(ang) {
+          const r = isCirc ? rb.aPx : radiusToPx(pLat / (1 + rb.e * Math.cos(ang - rb.wBarRad)));
+          const u = bodyUnit3D(ang, rb.p.id);
+          const pr = project3D(u.ux * r, u.uy * r, u.uz * r);
+          return { x: cx + pr.sx, y: cy + pr.sy };
+        }
+        let prevAng = rb.lonRad;
+        let prevPt = evalTrailPt(prevAng);
         for (let i = 0; i < segs; i++) {
           const t0 = i / segs;
           const t1 = (i + 1) / segs;
-          const a0 = (rb.lonDeg - t0 * trailDeg) * DEG2RAD;
-          const a1 = (rb.lonDeg - t1 * trailDeg) * DEG2RAD;
-          const r0 = state.orbitMode === "circular"
-            ? rb.aPx
-            : radiusToPx(rb.a * ((1 - rb.e * rb.e) / (1 + rb.e * Math.cos(a0 - rb.wBarRad))));
-          const r1 = state.orbitMode === "circular"
-            ? rb.aPx
-            : radiusToPx(rb.a * ((1 - rb.e * rb.e) / (1 + rb.e * Math.cos(a1 - rb.wBarRad))));
-          const u0 = bodyUnit3D(a0, rb.p.id), u1 = bodyUnit3D(a1, rb.p.id);
-          const p0 = project3D(u0.ux * r0, u0.uy * r0, u0.uz * r0);
-          const p1 = project3D(u1.ux * r1, u1.uy * r1, u1.uz * r1);
+          const nextAng = (rb.lonDeg - t1 * trailDeg) * DEG2RAD;
+          const nextPt = evalTrailPt(nextAng);
           ctx.strokeStyle = pCol;
           ctx.globalAlpha = (1 - t0) * (rb.isSelected ? 0.85 : (theme.isLight ? 0.42 : 0.50));
           ctx.lineWidth = (rb.isSelected ? 2.2 : 1.45) * (1 - t0 * 0.55);
           ctx.beginPath();
-          ctx.moveTo(cx + p0.sx, cy + p0.sy);
-          ctx.lineTo(cx + p1.sx, cy + p1.sy);
-          ctx.stroke();
+          const st = { drawing: false };
+          strokeAdaptiveSegment(evalTrailPt, prevAng, nextAng, prevPt, nextPt, w, h, st, 10);
+          if (st.drawing) ctx.stroke();
+          prevAng = nextAng;
+          prevPt = nextPt;
         }
         ctx.globalAlpha = 1;
       }
@@ -2560,7 +2597,7 @@ function render(now) {
         ctx.globalAlpha = isSelM ? 0.65 : 0.24;
         ctx.lineWidth = isSelM ? 1.0 : 0.65;
         ctx.beginPath();
-        const steps = 48;
+        const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
         for (let k = 0; k <= steps; k++) {
           const E = (k / steps) * Math.PI * 2;
           const pt = projectOrbitalPointAU(m.aAU, e, E, wRad, incRad, nodeRad);
@@ -2731,7 +2768,7 @@ function render(now) {
           ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
           ctx.lineWidth = moonSelected ? 1.1 : 0.75;
           ctx.beginPath();
-          const steps = 64;
+          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
           const cosN = Math.cos(em.nodeRad), sinN = Math.sin(em.nodeRad);
           const cosI = Math.cos(em.incRad), sinI = Math.sin(em.incRad);
           for (let k = 0; k <= steps; k++) {
@@ -2757,7 +2794,7 @@ function render(now) {
           ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
           ctx.lineWidth = moonSelected ? 1.1 : 0.75;
           ctx.beginPath();
-          const steps = 40;
+          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
           for (let k = 0; k <= steps; k++) {
             const a = (k / steps) * Math.PI * 2;
             const op = project3D(rb.wx3 + Math.cos(a) * mOrb, rb.wy3 + Math.sin(a) * mOrb, rb.wz3);
