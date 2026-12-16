@@ -1,5 +1,5 @@
 const CACHE_NAME = "orrery-offline-v1";
-const PRECACHE_URLS = ["./", "./index.html", "./orrery.html", "./manifest.json", "./icon.png"];
+const PRECACHE_URLS = ["./", "./index.html", "./orrery.html", "./i18n.js", "./manifest.json", "./icon.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(
