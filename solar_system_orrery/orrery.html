@@ -2549,32 +2549,65 @@ function render(now) {
 
   function drawSaturnRingHalf(rb, ringR, pCol, frontHalf) {
     if (ringR < 2.2) return;
-    const inc = 26.73 * DEG2RAD, node = 169.5 * DEG2RAD;
+    // True J2000 Saturn ring plane in ecliptic coords: inc = 28.05°, ascending node = 169.53°
+    const inc = 28.05 * DEG2RAD, node = 169.53 * DEG2RAD;
     const cosN = Math.cos(node), sinN = Math.sin(node);
     const cosI = Math.cos(inc), sinI = Math.sin(inc);
-    const steps = 40;
+    const e1x = cosN, e1y = sinN, e1z = 0;
+    const e2x = -sinN * cosI, e2y = cosN * cosI, e2z = sinI;
+    const dA = project3D(e1x, e1y, e1z).depth;
+    const dB = project3D(e2x, e2y, e2z).depth;
+    const phi = Math.atan2(dB, dA);
+    const aStart = frontHalf ? (phi - Math.PI * 0.5) : (phi + Math.PI * 0.5);
+    const aEnd = aStart + Math.PI;
+    const steps = Math.max(32, Math.min(112, Math.ceil(ringR * 0.55)));
+    function ringPt(a, r) {
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const p = project3D(
+        rb.wx3 + (ca * e1x + sa * e2x) * r,
+        rb.wy3 + (ca * e1y + sa * e2y) * r,
+        rb.wz3 + (ca * e1z + sa * e2z) * r
+      );
+      return { x: cx + p.sx, y: cy + p.sy };
+    }
     ctx.save();
-    ctx.strokeStyle = pCol;
-    ctx.globalAlpha = 0.82;
-    ctx.lineWidth = useTrueSizes ? Math.max(1.0, (0.000914 - 0.000498) * pxPerAU * 0.65) : 1.8;
-    let drawing = false;
-    ctx.beginPath();
-    for (let k = 0; k <= steps; k++) {
-      const a = (k / steps) * Math.PI * 2;
-      const ux = Math.cos(a) * ringR, uy = Math.sin(a) * ringR;
-      const rx = ux * cosN - uy * cosI * sinN;
-      const ry = ux * sinN + uy * cosI * cosN;
-      const rz = uy * sinI;
-      const p = project3D(rb.wx3 + rx, rb.wy3 + ry, rb.wz3 + rz);
-      const isFront = p.depth >= rb.depth;
-      if (isFront === frontHalf) {
-        if (!drawing) { ctx.moveTo(cx + p.sx, cy + p.sy); drawing = true; }
-        else ctx.lineTo(cx + p.sx, cy + p.sy);
-      } else {
-        drawing = false;
+    if (ringR < 9.5) {
+      ctx.strokeStyle = pCol;
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = Math.max(1.1, ringR * 0.24);
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) {
+        const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), ringR * 0.84);
+        if (k === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    } else {
+      // Multi-band Saturn rings (C ring, bright B ring, Cassini Division gap, outer A ring)
+      const bands = [
+        [0.545, 0.673, theme.isLight ? 0.22 : 0.24],
+        [0.673, 0.859, theme.isLight ? 0.72 : 0.78],
+        [0.893, 1.000, theme.isLight ? 0.54 : 0.58]
+      ];
+      ctx.fillStyle = pCol;
+      for (const [rInFrac, rOutFrac, alpha] of bands) {
+        const rIn = ringR * rInFrac;
+        const rOut = ringR * rOutFrac;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        for (let k = 0; k <= steps; k++) {
+          const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), rOut);
+          if (k === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        for (let k = steps; k >= 0; k--) {
+          const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), rIn);
+          ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+        ctx.fill();
       }
     }
-    ctx.stroke();
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -2706,24 +2739,8 @@ function render(now) {
       ctx.globalAlpha = 1;
     }
 
-    const ringRx = rb.p.hasRings ? (useTrueSizes ? (0.000914 * pxPerAU) : (pr * 2.15)) : 0;
-    if (rb.p.hasRings) {
-      if (is3D) {
-        drawSaturnRingHalf(rb, ringRx, pCol, false);
-      } else if (ringRx >= 2.2) {
-        ctx.save();
-        ctx.translate(rb.x, rb.y);
-        ctx.rotate(-0.34);
-        ctx.strokeStyle = pCol;
-        ctx.globalAlpha = 0.82;
-        ctx.lineWidth = useTrueSizes ? Math.max(1.0, (0.000914 - 0.000498) * pxPerAU * 0.65) : 1.8;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, ringRx, ringRx * 0.32, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-        ctx.globalAlpha = 1;
-      }
-    }
+    const ringRx = rb.p.hasRings ? (useTrueSizes ? (0.000914 * pxPerAU) : (pr * 2.25)) : 0;
+    if (rb.p.hasRings) drawSaturnRingHalf(rb, ringRx, pCol, false);
 
     const useShaded = state.planetShading === "shaded" || (state.planetShading === "auto" && !theme.isLight);
     if (!useShaded) {
@@ -2753,7 +2770,7 @@ function render(now) {
       }
     }
 
-    if (rb.p.hasRings && is3D) drawSaturnRingHalf(rb, ringRx, pCol, true);
+    if (rb.p.hasRings) drawSaturnRingHalf(rb, ringRx, pCol, true);
 
     const trueMoonPx = 0.00257 * pxPerAU;
     const showMoon = rb.p.id === "earth" && (state.orbitMode === "true" ? trueMoonPx >= pr + 3 : true);
