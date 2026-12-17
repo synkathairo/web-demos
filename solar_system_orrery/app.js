@@ -2230,19 +2230,23 @@ function render(now) {
     const rb = item.rb;
     const isMinor = rb.p.kind === "minor" || rb.p.kind === "comet";
     const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
-    // Subtle anti-solar ion/dust tail for active comets within ~8 AU of the Sun
-    if (rb.p.kind === "comet" && rb.r < 8.0) {
+    // Delicate anti-solar ion tail for active comets inside ~5.5 AU (physically scaled in True AU)
+    if (rb.p.kind === "comet" && rb.r < 5.5) {
       const dxS = rb.x - sunX, dyS = rb.y - sunY;
       const distS = Math.hypot(dxS, dyS);
-      if (distS > 2) {
-        const tailLen = Math.min(44, Math.max(10, (8.0 - rb.r) * 5.2));
+      const act = Math.max(0, Math.min(1, (5.5 - rb.r) / 4.5));
+      const tailLen = state.orbitMode === "true"
+        ? Math.min(110, (0.03 + act * 0.28) * pxPerAU)
+        : (5 + act * 13);
+      if (distS > 2 && tailLen >= 1.5) {
         const tx = rb.x + (dxS / distS) * tailLen;
         const ty = rb.y + (dyS / distS) * tailLen;
         const tg = ctx.createLinearGradient(rb.x, rb.y, tx, ty);
-        tg.addColorStop(0, theme.isLight ? "rgba(45,107,148,0.55)" : "rgba(165,222,255,0.62)");
+        const a0 = (0.18 + act * 0.34).toFixed(2);
+        tg.addColorStop(0, theme.isLight ? ("rgba(45,107,148," + a0 + ")") : ("rgba(165,222,255," + a0 + ")"));
         tg.addColorStop(1, "rgba(165,222,255,0)");
         ctx.strokeStyle = tg;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = state.orbitMode === "true" ? Math.max(1.0, Math.min(2.0, tailLen * 0.04)) : 1.4;
         ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(rb.x, rb.y);
