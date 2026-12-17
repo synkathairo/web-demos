@@ -2341,8 +2341,13 @@ function render(now) {
         ctx.stroke();
       }
     }
+    const trueFloor = rb.p.kind === "planet"
+      ? 1.3
+      : (rb.p.id === "pluto" || rb.p.id === "eris" || rb.p.id === "ceres" || rb.p.id === "haumea" || rb.p.id === "makemake" || rb.p.id === "sedna")
+        ? 1.0
+        : 0.7;
     const pr = useTrueSizes
-      ? Math.max(1.2, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
+      ? Math.max(trueFloor, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
       : (rb.p.radiusPx[state.view] * (isMinor ? 0.9 : 0.82) * zoomScale);
 
     const subMoons = collectParentSubMoons(rb, pr);
