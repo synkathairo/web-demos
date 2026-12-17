@@ -145,6 +145,10 @@ const state = {
     return "bright";
   })(),
   showMilkyWay: qpBool("mw", false),
+  skyBright: (function() {
+    const v = Number(urlParams.get("skyBright"));
+    return (urlParams.has("skyBright") && !isNaN(v)) ? Math.max(0, Math.min(200, Math.round(v))) : 100;
+  })(),
   starMagLimit: (function() {
     const v = Number(urlParams.get("starMag"));
     return (urlParams.has("starMag") && !isNaN(v)) ? Math.max(2.5, Math.min(6.0, Math.round(v * 10) / 10)) : 5.5;
@@ -842,6 +846,19 @@ document.getElementById("starsOff").addEventListener("click", () => setStarMode(
 document.getElementById("starsBright").addEventListener("click", () => setStarMode("bright"));
 document.getElementById("starsFull").addEventListener("click", () => setStarMode("full"));
 setStarMode(state.starMode);
+const skyBrightSlider = document.getElementById("skyBrightSlider");
+const skyBrightVal = document.getElementById("skyBrightVal");
+function syncSkyBrightUI() {
+  if (skyBrightSlider) skyBrightSlider.value = String(state.skyBright);
+  if (skyBrightVal) skyBrightVal.textContent = state.skyBright + "%";
+}
+if (skyBrightSlider) {
+  skyBrightSlider.addEventListener("input", () => {
+    state.skyBright = Math.max(0, Math.min(200, Math.round(Number(skyBrightSlider.value))));
+    syncSkyBrightUI();
+  });
+}
+syncSkyBrightUI();
 bindSwitch("rowStarLabels", "swStarLabels", "showStarLabels");
 bindSwitch("rowMilkyWay", "swMilkyWay", "showMilkyWay");
 document.getElementById("swMilkyWay").classList.toggle("on", state.showMilkyWay);
@@ -1408,7 +1425,7 @@ function render(now) {
     ctx.fillStyle = theme.isLight
       ? (theme.style === "atlas" ? "rgba(110, 90, 62, 0.055)" : "rgba(70, 82, 102, 0.045)")
       : (theme.style === "brass" ? "rgba(218, 204, 178, 0.042)" : "rgba(175, 204, 244, 0.046)");
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = Math.min(1, (state.skyBright / 100));
     for (let li = 0; li < MILKY_WAY.length; li++) {
       const rings = MILKY_WAY[li];
       ctx.beginPath();
@@ -1474,7 +1491,7 @@ function render(now) {
       const baseA = isLight
         ? Math.max(0.14, Math.min(0.56, 0.68 - mag * 0.09))
         : Math.max(0.20, Math.min(0.84, 0.96 - mag * 0.125));
-      ctx.globalAlpha = (i === selDeepIdx ? 1.0 : baseA * depthFade);
+      ctx.globalAlpha = (i === selDeepIdx ? 1.0 : Math.min(1.0, baseA * depthFade * (state.skyBright / 100)));
       const sz = i === selDeepIdx ? 2.6 : (mag < 3.0 ? 2.2 : mag < 4.2 ? 1.7 : mag < 5.2 ? 1.35 : 1.1);
       ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
     }
@@ -1512,7 +1529,7 @@ function render(now) {
     const isSelected = state.selectedKind === "star" && state.selectedId === s.id;
     const twinkle = theme.isLight ? 1.0 : (0.86 + 0.14 * Math.sin(now * 0.0011 + s.tw));
     const sr = Math.max(0.55, 1.75 - s.mag * 0.30);
-    const alpha = (isSelected ? 1.0 : Math.max(0.14, Math.min(0.52, 0.48 - s.mag * 0.08))) * twinkle * (isSelected ? 1.0 : sp.depthFade);
+    const alpha = Math.min(1.0, (isSelected ? 1.0 : Math.max(0.14, Math.min(0.72, (0.48 - s.mag * 0.08) * (state.skyBright / 100)))) * twinkle * (isSelected ? 1.0 : sp.depthFade));
     const starCol = theme.isLight ? "#2A241E" : s.color;
 
     if (isSelected) {

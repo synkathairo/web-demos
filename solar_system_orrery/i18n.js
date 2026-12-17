@@ -113,7 +113,8 @@ window.ORRERY_I18N = {
       "famHld": "Hildas",
       "famNea": "NEAs",
       "famTno": "TNOs",
-      "milkyWay": "Milky Way Band"
+      "milkyWay": "Milky Way Band",
+      "skyBright": "Brightness"
     },
     "months": [
       "JAN",
@@ -350,7 +351,8 @@ window.ORRERY_I18N = {
       "famHld": "Hildas",
       "famNea": "NEAs",
       "famTno": "TNOs",
-      "milkyWay": "Milchstraße"
+      "milkyWay": "Milchstraße",
+      "skyBright": "Helligkeit"
     },
     "months": [
       "JAN",
@@ -668,7 +670,8 @@ window.ORRERY_I18N = {
       "famHld": "Hildas",
       "famNea": "NEAs",
       "famTno": "TNOs",
-      "milkyWay": "Vía Láctea"
+      "milkyWay": "Vía Láctea",
+      "skyBright": "Brillo"
     },
     "months": [
       "ENE",
@@ -990,7 +993,8 @@ window.ORRERY_I18N = {
       "famHld": "Hildas",
       "famNea": "Géocroiseurs",
       "famTno": "TNO",
-      "milkyWay": "Voie lactée"
+      "milkyWay": "Voie lactée",
+      "skyBright": "Luminosité"
     },
     "months": [
       "JAN",
@@ -1308,7 +1312,8 @@ window.ORRERY_I18N = {
       "famHld": "Хильды",
       "famNea": "АСЗ",
       "famTno": "ТНО",
-      "milkyWay": "Млечный Путь"
+      "milkyWay": "Млечный Путь",
+      "skyBright": "Яркость"
     },
     "months": [
       "ЯНВ",
@@ -1695,7 +1700,8 @@ window.ORRERY_I18N = {
       "famHld": "هيلدا",
       "famNea": "قريبة",
       "famTno": "كايبر",
-      "milkyWay": "درب التبانة"
+      "milkyWay": "درب التبانة",
+      "skyBright": "السطوع"
     },
     "months": [
       "يناير",
@@ -2081,7 +2087,8 @@ window.ORRERY_I18N = {
       "famHld": "希爾達",
       "famNea": "近地",
       "famTno": "柯伊伯帶",
-      "milkyWay": "銀河帶"
+      "milkyWay": "銀河帶",
+      "skyBright": "亮度"
     },
     "months": [
       "1月",
@@ -2470,7 +2477,8 @@ window.ORRERY_I18N = {
       "famHld": "ヒルダ群",
       "famNea": "地球近傍",
       "famTno": "TNO",
-      "milkyWay": "天の川"
+      "milkyWay": "天の川",
+      "skyBright": "明るさ"
     },
     "months": [
       "1月",
@@ -2859,7 +2867,8 @@ window.ORRERY_I18N = {
       "famHld": "힐다군",
       "famNea": "근지구",
       "famTno": "해왕성외",
-      "milkyWay": "은하수"
+      "milkyWay": "은하수",
+      "skyBright": "밝기"
     },
     "months": [
       "1월",
@@ -3247,7 +3256,8 @@ window.ORRERY_I18N = {
       "famHld": "Hildae",
       "famNea": "Propinqui",
       "famTno": "Trans-Nept.",
-      "milkyWay": "Via Lactea"
+      "milkyWay": "Via Lactea",
+      "skyBright": "Claritas"
     },
     "months": [
       "IAN",
@@ -3570,7 +3580,8 @@ window.ORRERY_I18N = {
       "famHld": "Χίλντα",
       "famNea": "Γεωπλησίον",
       "famTno": "ΤΝΟ",
-      "milkyWay": "Γαλαξίας"
+      "milkyWay": "Γαλαξίας",
+      "skyBright": "Λαμπρότης"
     },
     "months": [
       "ΙΑΝ",
