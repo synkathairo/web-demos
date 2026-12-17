@@ -843,14 +843,13 @@ html[lang^="zh"] .metric-val, html[lang="ja"] .metric-val, html[lang="ko"] .metr
 
   .pop-footer-row {
     display: flex;
-    gap: 6px;
+    flex-direction: column;
+    gap: 5px;
     margin-top: 6px;
   }
   .pop-footer-row .pop-about-btn {
     margin-top: 0;
-    flex: 1;
-    justify-content: center;
-    gap: 5px;
-    padding: 7px 8px;
-    white-space: nowrap;
+    width: 100%;
+    justify-content: space-between;
+    padding: 7px 10px;
   }
