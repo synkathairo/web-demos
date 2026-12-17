@@ -131,6 +131,7 @@ const state = {
   showOrbits: qpBool("orbits", true),
   labelMode: initLabelMode,
   showTrails: qpBool("trails", true),
+  showCompassRing: qpBool("ring", true),
   showZodiac: qpBool("zodiac", true),
   constellationMode: (function() {
     const v = (urlParams.get("constellations") || "").toLowerCase();
@@ -247,6 +248,10 @@ function applyTheme(style, appearance) {
   if (state.selectedId) updateInspector();
 }
 
+function minZoomForMode() {
+  if (state.orbitMode !== "true") return 0.25;
+  return state.view === "inner" ? 0.2 : 0.04;
+}
 function maxZoomForMode() {
   if (state.orbitMode !== "true") return 8.0;
   return state.view === "inner" ? 30000.0 : 250000.0;
@@ -354,7 +359,7 @@ syncCanvasSize();
 const activePointers = new Map();
 function zoomAt(factor, clientX, clientY) {
   const oldZoom = state.zoom;
-  const newZoom = Math.max(0.5, Math.min(maxZoomForMode(), oldZoom * factor));
+  const newZoom = Math.max(minZoomForMode(), Math.min(maxZoomForMode(), oldZoom * factor));
   const k = newZoom / oldZoom;
   if (k === 1) return;
   state.targetZoom = null;
@@ -459,7 +464,7 @@ window.addEventListener("keydown", e => {
   } else if (e.key === "+" || e.key === "=") {
     state.zoom = Math.min(maxZoomForMode(), state.zoom * 1.25);
   } else if (e.key === "-" || e.key === "_") {
-    state.zoom = Math.max(0.5, state.zoom / 1.25);
+    state.zoom = Math.max(minZoomForMode(), state.zoom / 1.25);
   } else if (e.key === "Escape") {
     toggleAbout(false);
     toggleMenu(false);
@@ -718,7 +723,7 @@ function setOrbitMode(mode) {
   document.getElementById("modeElliptic").classList.toggle("active", mode === "elliptic");
   document.getElementById("modeCircular").classList.toggle("active", mode === "circular");
   document.getElementById("modeTrue").classList.toggle("active", mode === "true");
-  state.zoom = Math.min(state.zoom, maxZoomForMode());
+  state.zoom = Math.max(minZoomForMode(), Math.min(state.zoom, maxZoomForMode()));
   syncHeaderMode();
 }
 document.getElementById("modeElliptic").addEventListener("click", () => setOrbitMode("elliptic"));
@@ -795,6 +800,7 @@ document.getElementById("lblOff").addEventListener("click", () => setLabelMode("
 setLabelMode(state.labelMode);
 bindSwitch("rowOrbits", "swOrbits", "showOrbits");
 bindSwitch("rowTrails", "swTrails", "showTrails");
+bindSwitch("rowCompassRing", "swCompassRing", "showCompassRing");
 bindSwitch("rowZodiac", "swZodiac", "showZodiac");
 function setConstellationMode(mode) {
   state.constellationMode = (mode === "zodiac" || mode === "all") ? mode : "off";
@@ -879,6 +885,7 @@ document.getElementById("swMinors").classList.toggle("on", state.showMinors);
 document.getElementById("swMinorLabels").classList.toggle("on", state.showMinorLabels);
 document.getElementById("swOrbits").classList.toggle("on", state.showOrbits);
 document.getElementById("swTrails").classList.toggle("on", state.showTrails);
+document.getElementById("swCompassRing").classList.toggle("on", state.showCompassRing);
 document.getElementById("swZodiac").classList.toggle("on", state.showZodiac);
 
 document.getElementById("swStarLabels").classList.toggle("on", state.showStarLabels);
@@ -951,7 +958,7 @@ btnToday.addEventListener("click", () => {
 });
 
 btnZoomIn.addEventListener("click", () => { state.zoom = Math.min(maxZoomForMode(), state.zoom * 1.35); });
-btnZoomOut.addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.35); });
+btnZoomOut.addEventListener("click", () => { state.zoom = Math.max(minZoomForMode(), state.zoom / 1.35); });
 
 datePicker.addEventListener("change", () => {
   if (datePicker.value) {
@@ -1449,11 +1456,27 @@ function render(now) {
           }
           ctx.closePath();
         } else {
-          // Exact 3D Sutherland-Hodgman clip against depth <= 0 (far hemisphere behind Solar System)
+          // Curved-limb 3D clip against depth <= 0: closes horizon crossings along the skyR limb arc
+          const skyR = Math.max(w, h) * 0.68;
           const raw = [];
           for (let pi = 0; pi < flat.length; pi += 2) raw.push(skyPoint(flat[pi], flat[pi + 1]));
           const out = [];
           const n = raw.length;
+          function pushLimbArc(p1, p2) {
+            const a1 = Math.atan2(p1.y - cy, p1.x - cx);
+            const a2 = Math.atan2(p2.y - cy, p2.x - cx);
+            let da = a2 - a1;
+            if (da > Math.PI) da -= Math.PI * 2;
+            else if (da < -Math.PI) da += Math.PI * 2;
+            const steps = Math.max(2, Math.ceil(Math.abs(da) / 0.14));
+            for (let s = 1; s < steps; s++) {
+              const ang = a1 + (da * s) / steps;
+              out.push({ x: cx + Math.cos(ang) * skyR, y: cy + Math.sin(ang) * skyR });
+            }
+          }
+          let pendingExit = null;
+          let firstExit = null;
+          let firstEnter = null;
           for (let i = 0; i < n; i++) {
             const a = raw[i], b = raw[(i + 1) % n];
             const inA = a.depth <= 0, inB = b.depth <= 0;
@@ -1461,13 +1484,26 @@ function render(now) {
               out.push(b);
             } else if (inA && !inB) {
               const f = a.depth / (a.depth - b.depth);
-              out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+              const px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f;
+              const pe = { x: px, y: py };
+              out.push(pe);
+              pendingExit = pe;
+              if (!firstExit && !firstEnter) firstExit = pe;
             } else if (!inA && inB) {
               const f = a.depth / (a.depth - b.depth);
-              out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+              const px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f;
+              const pen = { x: px, y: py };
+              if (pendingExit) {
+                pushLimbArc(pendingExit, pen);
+                pendingExit = null;
+              } else if (!firstEnter) {
+                firstEnter = pen;
+              }
+              out.push(pen);
               out.push(b);
             }
           }
+          if (pendingExit && firstEnter) pushLimbArc(pendingExit, firstEnter);
           if (out.length >= 3) {
             ctx.moveTo(out[0].x, out[0].y);
             for (let oi = 1; oi < out.length; oi++) ctx.lineTo(out[oi].x, out[oi].y);
@@ -1640,6 +1676,7 @@ function render(now) {
   }
 
   // Faint ecliptic axes & outer compass dial
+  if (state.showCompassRing) {
   ctx.strokeStyle = theme.compass;
   ctx.globalAlpha = theme.style === "flight" ? 0.09 : 0.06;
   ctx.lineWidth = 1;
@@ -1673,6 +1710,7 @@ function render(now) {
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
+  }
 
   // Non-emoji Unicode astronomical zodiac glyphs along real IAU boundaries (tappable)
   renderedZodiac = [];
@@ -2568,6 +2606,7 @@ if (btnResetDefaults) {
     state.swarmFamilies = { mba: true, tjn: true, hld: true, nea: true, tno: true };
     state.showOrbits = true;
     state.showTrails = true;
+    state.showCompassRing = true;
     state.showZodiac = true;
     state.showStarLabels = false;
     state.showMilkyWay = false;
@@ -2591,7 +2630,7 @@ if (btnResetDefaults) {
     });
     [
       ["swMinors", true], ["swMinorLabels", false], ["swComets", false],
-      ["swOrbits", true], ["swTrails", true], ["swZodiac", true],
+      ["swOrbits", true], ["swTrails", true], ["swCompassRing", true], ["swZodiac", true],
       ["swStarLabels", false], ["swMilkyWay", false], ["swFullGlobe", true],
       ["swTrueSizes", false]
     ].forEach(([id, on]) => {

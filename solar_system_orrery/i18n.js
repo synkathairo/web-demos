@@ -116,7 +116,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Milky Way Band",
       "skyBright": "Brightness",
       "fullGlobe": "Full 3D Celestial Globe",
-      "resetDefaults": "Reset Defaults"
+      "resetDefaults": "Reset Defaults",
+      "compassRing": "Ecliptic Ring"
     },
     "months": [
       "JAN",
@@ -356,7 +357,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Milchstraße",
       "skyBright": "Helligkeit",
       "fullGlobe": "Volle 3D-Himmelskugel",
-      "resetDefaults": "Zurücksetzen"
+      "resetDefaults": "Zurücksetzen",
+      "compassRing": "Ekliptikring"
     },
     "months": [
       "JAN",
@@ -677,7 +679,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Vía Láctea",
       "skyBright": "Brillo",
       "fullGlobe": "Esfera celeste 3D completa",
-      "resetDefaults": "Restablecer"
+      "resetDefaults": "Restablecer",
+      "compassRing": "Anillo eclíptico"
     },
     "months": [
       "ENE",
@@ -1002,7 +1005,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Voie lactée",
       "skyBright": "Luminosité",
       "fullGlobe": "Sphère céleste 3D complète",
-      "resetDefaults": "Réinitialiser"
+      "resetDefaults": "Réinitialiser",
+      "compassRing": "Anneau écliptique"
     },
     "months": [
       "JAN",
@@ -1323,7 +1327,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Млечный Путь",
       "skyBright": "Яркость",
       "fullGlobe": "Полная 3D-небесная сфера",
-      "resetDefaults": "Сбросить"
+      "resetDefaults": "Сбросить",
+      "compassRing": "Кольцо эклиптики"
     },
     "months": [
       "ЯНВ",
@@ -1713,7 +1718,8 @@ window.ORRERY_I18N = {
       "milkyWay": "درب التبانة",
       "skyBright": "السطوع",
       "fullGlobe": "كرة سماوية 3D كاملة",
-      "resetDefaults": "إعادة ضبط"
+      "resetDefaults": "إعادة ضبط",
+      "compassRing": "حلقة البروج"
     },
     "months": [
       "يناير",
@@ -2102,7 +2108,8 @@ window.ORRERY_I18N = {
       "milkyWay": "銀河帶",
       "skyBright": "亮度",
       "fullGlobe": "完整 3D 天球",
-      "resetDefaults": "重設預設值"
+      "resetDefaults": "重設預設值",
+      "compassRing": "黃道刻度環"
     },
     "months": [
       "1月",
@@ -2494,7 +2501,8 @@ window.ORRERY_I18N = {
       "milkyWay": "天の川",
       "skyBright": "明るさ",
       "fullGlobe": "3D 全天球表示",
-      "resetDefaults": "初期設定に戻す"
+      "resetDefaults": "初期設定に戻す",
+      "compassRing": "黄道目盛環"
     },
     "months": [
       "1月",
@@ -2886,7 +2894,8 @@ window.ORRERY_I18N = {
       "milkyWay": "은하수",
       "skyBright": "밝기",
       "fullGlobe": "전체 3D 천구",
-      "resetDefaults": "기본값 복원"
+      "resetDefaults": "기본값 복원",
+      "compassRing": "황도 눈금 고리"
     },
     "months": [
       "1월",
@@ -3277,7 +3286,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Via Lactea",
       "skyBright": "Claritas",
       "fullGlobe": "Sphaera Caelestis 3D",
-      "resetDefaults": "Restituere"
+      "resetDefaults": "Restituere",
+      "compassRing": "Circulus Eclipticus"
     },
     "months": [
       "IAN",
@@ -3603,7 +3613,8 @@ window.ORRERY_I18N = {
       "milkyWay": "Γαλαξίας",
       "skyBright": "Λαμπρότης",
       "fullGlobe": "Πλήρης 3D Οὐράνιος Σφαῖρα",
-      "resetDefaults": "Ἐπαναφορά"
+      "resetDefaults": "Ἐπαναφορά",
+      "compassRing": "Κύκλος Ἐκλειπτικῆς"
     },
     "months": [
       "ΙΑΝ",
