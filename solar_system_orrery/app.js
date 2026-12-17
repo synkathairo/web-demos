@@ -127,7 +127,12 @@ const state = {
   showMinorLabels: qpBool("minorLabels", false),
   showComets: qpBool("comets", false),
   showSwarm: qpBool("swarm", false),
-  swarmFamilies: { mba: true, tjn: true, hld: true, nea: true, tno: true },
+  swarmFamilies: (() => {
+    const raw = (urlParams.get("families") || "").trim().toLowerCase();
+    if (!raw) return { mba: true, tjn: true, hld: true, nea: true, tno: true };
+    const set = new Set(raw.split(",").map(s => s.trim()).filter(Boolean));
+    return { mba: set.has("mba"), tjn: set.has("tjn"), hld: set.has("hld"), nea: set.has("nea"), tno: set.has("tno") };
+  })(),
   showOrbits: qpBool("orbits", true),
   labelMode: initLabelMode,
   showTrails: qpBool("trails", true),
@@ -174,7 +179,10 @@ const state = {
   followTarget: null,
   followGlide: 0,
   targetZoom: null,
-  zoom: 1.0,
+  zoom: (() => {
+    const z = Number(urlParams.get("zoom"));
+    return (urlParams.has("zoom") && isFinite(z) && z > 0) ? Math.max(0.25, Math.min(200000, z)) : 1.0;
+  })(),
   panX: 0,
   panY: 0,
   tiltDeg: urlParams.has("tilt") && !isNaN(Number(urlParams.get("tilt"))) ? Math.max(0, Math.min(180, Math.round(Number(urlParams.get("tilt"))))) : 0,
@@ -3305,6 +3313,146 @@ if (btnCloseAbout) btnCloseAbout.addEventListener("click", () => toggleAbout(fal
 if (aboutModal) {
   aboutModal.addEventListener("click", e => {
     if (e.target === aboutModal) toggleAbout(false);
+  });
+}
+
+function buildShareUrl() {
+  const base = window.location.href.split("?")[0].split("#")[0];
+  const p = new URLSearchParams();
+  if (state.lang && state.lang !== "en") p.set("lang", state.lang);
+  if (state.style !== "brass") p.set("style", state.style);
+  const defApp = state.style === "atlas" ? "light" : "dark";
+  if (state.appearance !== defApp) p.set("appearance", state.appearance);
+  if (state.view !== "full") p.set("view", state.view);
+  if (state.orbitMode !== "elliptic") p.set("orbit", state.orbitMode);
+  if (state.frame !== "helio") p.set("frame", state.frame);
+  if (state.planetShading !== "auto") p.set("shading", state.planetShading);
+  if (state.trueSizes) p.set("trueSizes", "1");
+  if (!state.showMinors) p.set("minors", "0");
+  if (state.showMinorLabels) p.set("minorLabels", "1");
+  if (state.showComets) p.set("comets", "1");
+  if (state.showSwarm) {
+    p.set("swarm", "1");
+    const activeFams = ["mba", "tjn", "hld", "nea", "tno"].filter(k => state.swarmFamilies[k]);
+    if (activeFams.length > 0 && activeFams.length < 5) p.set("families", activeFams.join(","));
+  }
+  if (!state.showOrbits) p.set("orbits", "0");
+  if (!state.showTrails) p.set("trails", "0");
+  if (state.labelMode !== "names") p.set("labels", state.labelMode);
+  if (state.ringMode !== "planetary") p.set("ring", state.ringMode);
+  if (!state.showZodiac) p.set("zodiac", "0");
+  if (state.constellationMode !== "off") p.set("constellations", state.constellationMode);
+  if (state.starMode !== "bright") p.set("stars", state.starMode);
+  if (state.starMode === "full" && Math.abs(state.starMagLimit - 5.5) > 0.05) p.set("starMag", state.starMagLimit.toFixed(1));
+  if (state.skyBright !== 100) p.set("skyBright", String(state.skyBright));
+  if (state.showStarLabels) p.set("starLabels", "1");
+  if (state.showMilkyWay) p.set("mw", "1");
+  if (state.skyProj !== "stereo") p.set("skyProj", state.skyProj);
+  if (state.skyProj === "ortho" && !state.fullGlobe) p.set("fullGlobe", "0");
+  if (Math.round(state.tiltDeg) !== 0) p.set("tilt", String(Math.round(state.tiltDeg)));
+  if (Math.round(state.yawDeg) !== 0) p.set("yaw", String(Math.round(state.yawDeg)));
+  if (Math.abs(state.zoom - 1.0) > 0.02) {
+    const zStr = state.zoom >= 100 ? String(Math.round(state.zoom)) : String(Math.round(state.zoom * 100) / 100);
+    p.set("zoom", zStr);
+  }
+  if (state.followTarget) {
+    const ft = state.followTarget;
+    if (ft.kind === "body") p.set("follow", String(ft.id));
+    else if (ft.kind === "moon") p.set("follow", "moon");
+    else if (ft.kind === "sun") p.set("follow", "sun");
+    else p.set("follow", ft.kind + ":" + ft.id);
+  }
+  if (!state.playing) p.set("play", "0");
+  if (Math.round(state.daysPerSec) !== 15) p.set("speed", String(Math.round(state.daysPerSec)));
+  if (!state.playing || Math.abs(state.simTimeMs - Date.now()) > 86400000) {
+    const d = new Date(state.simTimeMs);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    p.set("date", yyyy + "-" + mm + "-" + dd);
+  }
+  const qs = p.toString();
+  return qs ? (base + "?" + qs) : base;
+}
+
+(function applyInitFollowAndZoom() {
+  state.zoom = Math.max(minZoomForMode(), Math.min(maxZoomForMode(), state.zoom));
+  const rawFollow = (urlParams.get("follow") || "").trim();
+  if (!rawFollow) return;
+  const low = rawFollow.toLowerCase();
+  if (low === "sun") {
+    startFollow("sun", "sun"); state.followGlide = 0;
+  } else if (low === "moon") {
+    startFollow("moon", "moon"); state.followGlide = 0;
+  } else if (low.startsWith("submoon:")) {
+    const id = low.slice(8);
+    if (typeof PLANET_MOONS !== "undefined" && PLANET_MOONS.some(m => m.id === id)) {
+      startFollow("submoon", id); state.followGlide = 0;
+    }
+  } else if (low.startsWith("swarm:")) {
+    const idx = parseInt(low.slice(6), 10);
+    if (typeof SWARM_COUNT !== "undefined" && !isNaN(idx) && idx >= 0 && idx < SWARM_COUNT) {
+      if (!state.showSwarm) { state.showSwarm = true; syncSwarmUI(); }
+      startFollow("swarm", idx); state.followGlide = 0;
+    }
+  } else {
+    const id = low.startsWith("body:") ? low.slice(5) : low;
+    const isPlanet = PLANETS.some(b => b.id === id);
+    const isMinor = MINOR_BODIES.some(b => b.id === id);
+    const isComet = typeof COMETS !== "undefined" && COMETS.some(b => b.id === id);
+    if (isPlanet || isMinor || isComet) {
+      if (isMinor && !state.showMinors) { state.showMinors = true; document.getElementById("swMinors").classList.add("on"); }
+      if (isComet && !state.showComets) { state.showComets = true; document.getElementById("swComets").classList.add("on"); }
+      startFollow("body", id); state.followGlide = 0;
+    }
+  }
+})();
+
+const btnCopyLink = document.getElementById("btnCopyLink");
+let copyLinkTimer = null;
+if (btnCopyLink) {
+  btnCopyLink.addEventListener("click", () => {
+    const url = buildShareUrl();
+    const markCopied = () => {
+      const lbl = document.getElementById("copyLinkLbl");
+      const ico = document.getElementById("copyLinkIcon");
+      btnCopyLink.classList.add("copied");
+      if (lbl) lbl.textContent = t("copiedLink", "Link Copied");
+      if (ico) ico.textContent = "✓";
+      if (copyLinkTimer) clearTimeout(copyLinkTimer);
+      copyLinkTimer = setTimeout(() => {
+        btnCopyLink.classList.remove("copied");
+        if (lbl) lbl.textContent = t("copyViewLink", "Copy View Link");
+        if (ico) ico.textContent = "↗";
+      }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(markCopied).catch(() => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = url;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          markCopied();
+        } catch (e) {}
+      });
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        markCopied();
+      } catch (e) {}
+    }
   });
 }
 

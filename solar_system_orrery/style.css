@@ -721,6 +721,7 @@ html[lang^="zh"] .metric-val, html[lang="ja"] .metric-val, html[lang="ko"] .metr
     transition: border-color 0.15s ease, color 0.15s ease;
   }
   .pop-about-btn:hover { color: var(--text); border-color: var(--hairline-active); }
+  .pop-about-btn.copied { color: var(--accent); border-color: var(--hairline-active); }
 
   .about-backdrop {
     position: fixed;
