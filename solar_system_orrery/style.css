@@ -840,3 +840,17 @@ html[lang^="zh"] .metric-val, html[lang="ja"] .metric-val, html[lang="ko"] .metr
     border-color: var(--hairline-active);
     background: var(--accent-soft);
   }
+
+  .pop-footer-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .pop-footer-row .pop-about-btn {
+    margin-top: 0;
+    flex: 1;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 8px;
+    white-space: nowrap;
+  }

@@ -145,6 +145,7 @@ const state = {
     return "bright";
   })(),
   showMilkyWay: qpBool("mw", false),
+  fullGlobe: qpBool("fullGlobe", true),
   skyBright: (function() {
     const v = Number(urlParams.get("skyBright"));
     return (urlParams.has("skyBright") && !isNaN(v)) ? Math.max(0, Math.min(200, Math.round(v))) : 100;
@@ -862,6 +863,8 @@ syncSkyBrightUI();
 bindSwitch("rowStarLabels", "swStarLabels", "showStarLabels");
 bindSwitch("rowMilkyWay", "swMilkyWay", "showMilkyWay");
 document.getElementById("swMilkyWay").classList.toggle("on", state.showMilkyWay);
+bindSwitch("rowFullGlobe", "swFullGlobe", "fullGlobe");
+document.getElementById("swFullGlobe").classList.toggle("on", state.fullGlobe);
 function setPlanetShading(mode) {
   state.planetShading = mode;
   document.getElementById("shAuto").classList.toggle("active", mode === "auto");
@@ -1409,13 +1412,19 @@ function render(now) {
   function skyPoint(lonRad, latDeg) {
     if (!is3D) {
       const dist = ((latDeg + 90) / 90) * compR;
-      return { x: cx + Math.cos(lonRad) * dist, y: cy - Math.sin(lonRad) * dist, depthFade: 1 };
+      return { x: cx + Math.cos(lonRad) * dist, y: cy - Math.sin(lonRad) * dist, depth: -1, depthFade: 1, visible: true };
     }
     const lat = latDeg * DEG2RAD;
     const skyR = Math.max(w, h) * 0.68;
     const prj = project3D(Math.cos(lat) * Math.cos(lonRad) * skyR, Math.cos(lat) * Math.sin(lonRad) * skyR, Math.sin(lat) * skyR);
+    if (!state.fullGlobe) {
+      // Background sky behind the Solar System (depth <= 0): un-mirrored Earth-sky orientation
+      if (prj.depth > 0) return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade: 0, visible: false };
+      const limb = Math.min(1.0, -prj.depth / (skyR * 0.14));
+      return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade: 0.25 + 0.75 * limb, visible: true };
+    }
     const depthFade = prj.depth >= 0 ? 1.0 : Math.max(0.22, 1 + (prj.depth / skyR) * 0.78);
-    return { x: cx + prj.sx, y: cy + prj.sy, depthFade };
+    return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade, visible: true };
   }
 
   // Real J2000 catalog stars (tappable, softly dimmed)
@@ -1426,17 +1435,45 @@ function render(now) {
       ? (theme.style === "atlas" ? "rgba(110, 90, 62, 0.055)" : "rgba(70, 82, 102, 0.045)")
       : (theme.style === "brass" ? "rgba(218, 204, 178, 0.042)" : "rgba(175, 204, 244, 0.046)");
     ctx.globalAlpha = Math.min(1, (state.skyBright / 100));
+    const clipBack = is3D && !state.fullGlobe;
     for (let li = 0; li < MILKY_WAY.length; li++) {
       const rings = MILKY_WAY[li];
       ctx.beginPath();
       for (let ri = 0; ri < rings.length; ri++) {
         const flat = rings[ri];
-        for (let pi = 0; pi < flat.length; pi += 2) {
-          const pt = skyPoint(flat[pi], flat[pi + 1]);
-          if (pi === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
+        if (!clipBack) {
+          for (let pi = 0; pi < flat.length; pi += 2) {
+            const pt = skyPoint(flat[pi], flat[pi + 1]);
+            if (pi === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.closePath();
+        } else {
+          // Exact 3D Sutherland-Hodgman clip against depth <= 0 (far hemisphere behind Solar System)
+          const raw = [];
+          for (let pi = 0; pi < flat.length; pi += 2) raw.push(skyPoint(flat[pi], flat[pi + 1]));
+          const out = [];
+          const n = raw.length;
+          for (let i = 0; i < n; i++) {
+            const a = raw[i], b = raw[(i + 1) % n];
+            const inA = a.depth <= 0, inB = b.depth <= 0;
+            if (inA && inB) {
+              out.push(b);
+            } else if (inA && !inB) {
+              const f = a.depth / (a.depth - b.depth);
+              out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+            } else if (!inA && inB) {
+              const f = a.depth / (a.depth - b.depth);
+              out.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+              out.push(b);
+            }
+          }
+          if (out.length >= 3) {
+            ctx.moveTo(out[0].x, out[0].y);
+            for (let oi = 1; oi < out.length; oi++) ctx.lineTo(out[oi].x, out[oi].y);
+            ctx.closePath();
+          }
         }
-        ctx.closePath();
       }
       ctx.fill("evenodd");
     }
@@ -1477,7 +1514,13 @@ function render(now) {
         sx = cx + rx;
         sy = cy - (ry * cosT + vz * sinT);
         const depth = -ry * sinT + vz * cosT;
-        depthFade = depth >= 0 ? 1.0 : Math.max(0.18, 1 + (depth / skyR) * 0.82);
+        if (!state.fullGlobe) {
+          if (depth > 0) { deepStarScreenXY[i << 1] = NaN; continue; }
+          const limb = Math.min(1.0, -depth / (skyR * 0.14));
+          depthFade = 0.25 + 0.75 * limb;
+        } else {
+          depthFade = depth >= 0 ? 1.0 : Math.max(0.18, 1 + (depth / skyR) * 0.82);
+        }
       }
       if (sx < -4 || sx > w + 4 || sy < -4 || sy > h + 4) {
         deepStarScreenXY[i << 1] = NaN;
@@ -1523,6 +1566,7 @@ function render(now) {
   if (state.starMode !== "off") for (const s of ECLIPTIC_STARS) {
     if (state.starMode === "bright" && state.starMagLimit < 2.49 && s.mag > state.starMagLimit && !(state.selectedKind === "star" && state.selectedId === s.id)) continue;
     const sp = skyPoint(s.lonRad, s.latDeg);
+    if (!sp.visible) continue;
     const sx = sp.x, sy = sp.y;
     if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
 
@@ -1737,16 +1781,19 @@ function render(now) {
         }
         if (!onScreen) continue;
         avgFade /= pts.length;
-        ctx.globalAlpha = (isSelZ ? 0.65 : (c.z ? 0.23 : 0.14)) * (isSelZ ? 1 : avgFade);
+        ctx.globalAlpha = (isSelZ ? 0.65 : (c.z ? 0.23 : 0.14)) * (isSelZ ? 1 : Math.max(0.25, avgFade));
         ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        for (let i = 0; i < pts.length - 1; i++) {
+          if (!pts[i].visible || !pts[i + 1].visible) continue;
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
+        }
         ctx.stroke();
       }
       // Subtle localized labels for non-zodiac constellations (zodiac has its own ring glyphs)
       if (!c.z && state.labelMode !== "off") {
         const lp = skyPoint(c.lbl[0], c.lbl[1]);
-        if (lp.x > 16 && lp.x < w - 16 && lp.y > 40 && lp.y < h - 70) {
+        if (lp.visible && lp.x > 16 && lp.x < w - 16 && lp.y > 40 && lp.y < h - 70) {
           ctx.globalAlpha = (theme.isLight ? 0.36 : 0.28) * lp.depthFade;
           ctx.font = constFont;
           ctx.fillStyle = theme.zodiac;
@@ -1772,6 +1819,7 @@ function render(now) {
       ctx.lineWidth = isSelZ ? 1.15 : 0.75;
       ctx.beginPath();
       for (const [i, j] of pat.edges) {
+        if (!pts[i].visible || !pts[j].visible) continue;
         ctx.moveTo(pts[i].x, pts[i].y);
         ctx.lineTo(pts[j].x, pts[j].y);
       }
@@ -1780,6 +1828,7 @@ function render(now) {
       ctx.fillStyle = isSelZ ? theme.accent : (theme.isLight ? "#2A241E" : theme.zodiac);
       ctx.globalAlpha = isSelZ ? 0.85 : 0.35;
       for (const pt of pts) {
+        if (!pt.visible) continue;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, isSelZ ? 1.8 : 1.1, 0, Math.PI * 2);
         ctx.fill();
@@ -2495,5 +2544,64 @@ if (btnCloseAbout) btnCloseAbout.addEventListener("click", () => toggleAbout(fal
 if (aboutModal) {
   aboutModal.addEventListener("click", e => {
     if (e.target === aboutModal) toggleAbout(false);
+  });
+}
+
+const btnResetDefaults = document.getElementById("btnResetDefaults");
+if (btnResetDefaults) {
+  btnResetDefaults.addEventListener("click", () => {
+    state.playing = true;
+    state.daysPerSec = 15;
+    state.view = "full";
+    state.zoom = 1.0;
+    state.panX = 0;
+    state.panY = 0;
+    state.followTarget = null;
+    state.followGlide = 0;
+    state.targetZoom = null;
+    state.selectedKind = null;
+    state.selectedId = null;
+    state.showMinors = true;
+    state.showMinorLabels = false;
+    state.showComets = false;
+    state.showSwarm = false;
+    state.swarmFamilies = { mba: true, tjn: true, hld: true, nea: true, tno: true };
+    state.showOrbits = true;
+    state.showTrails = true;
+    state.showZodiac = true;
+    state.showStarLabels = false;
+    state.showMilkyWay = false;
+    state.fullGlobe = true;
+    state.trueSizes = false;
+    state.skyBright = 100;
+    lastFullStarMag = 5.5;
+    applyTheme("brass", "dark");
+    setOrbitMode("elliptic");
+    setFrame("helio");
+    setCamera(0, 0);
+    setLabelMode("names");
+    setPlanetShading("auto");
+    setConstellationMode("off");
+    setStarMode("bright");
+    syncSkyBrightUI();
+    syncSwarmUI();
+    ["chipMba", "chipTjn", "chipHld", "chipNea", "chipTno"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("on");
+    });
+    [
+      ["swMinors", true], ["swMinorLabels", false], ["swComets", false],
+      ["swOrbits", true], ["swTrails", true], ["swZodiac", true],
+      ["swStarLabels", false], ["swMilkyWay", false], ["swFullGlobe", true],
+      ["swTrueSizes", false]
+    ].forEach(([id, on]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle("on", on);
+    });
+    if (typeof speedSlider !== "undefined" && speedSlider) speedSlider.value = "15";
+    syncSpeedLabel();
+    syncPlayIcon();
+    syncHeaderMode();
+    updateInspector();
   });
 }

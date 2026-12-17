@@ -114,7 +114,9 @@ window.ORRERY_I18N = {
       "famNea": "NEAs",
       "famTno": "TNOs",
       "milkyWay": "Milky Way Band",
-      "skyBright": "Brightness"
+      "skyBright": "Brightness",
+      "fullGlobe": "Full 3D Celestial Globe",
+      "resetDefaults": "Reset Defaults"
     },
     "months": [
       "JAN",
@@ -352,7 +354,9 @@ window.ORRERY_I18N = {
       "famNea": "NEAs",
       "famTno": "TNOs",
       "milkyWay": "Milchstraße",
-      "skyBright": "Helligkeit"
+      "skyBright": "Helligkeit",
+      "fullGlobe": "Volle 3D-Himmelskugel",
+      "resetDefaults": "Zurücksetzen"
     },
     "months": [
       "JAN",
@@ -671,7 +675,9 @@ window.ORRERY_I18N = {
       "famNea": "NEAs",
       "famTno": "TNOs",
       "milkyWay": "Vía Láctea",
-      "skyBright": "Brillo"
+      "skyBright": "Brillo",
+      "fullGlobe": "Esfera celeste 3D completa",
+      "resetDefaults": "Restablecer"
     },
     "months": [
       "ENE",
@@ -994,7 +1000,9 @@ window.ORRERY_I18N = {
       "famNea": "Géocroiseurs",
       "famTno": "TNO",
       "milkyWay": "Voie lactée",
-      "skyBright": "Luminosité"
+      "skyBright": "Luminosité",
+      "fullGlobe": "Sphère céleste 3D complète",
+      "resetDefaults": "Réinitialiser"
     },
     "months": [
       "JAN",
@@ -1313,7 +1321,9 @@ window.ORRERY_I18N = {
       "famNea": "АСЗ",
       "famTno": "ТНО",
       "milkyWay": "Млечный Путь",
-      "skyBright": "Яркость"
+      "skyBright": "Яркость",
+      "fullGlobe": "Полная 3D-небесная сфера",
+      "resetDefaults": "Сбросить"
     },
     "months": [
       "ЯНВ",
@@ -1701,7 +1711,9 @@ window.ORRERY_I18N = {
       "famNea": "قريبة",
       "famTno": "كايبر",
       "milkyWay": "درب التبانة",
-      "skyBright": "السطوع"
+      "skyBright": "السطوع",
+      "fullGlobe": "كرة سماوية 3D كاملة",
+      "resetDefaults": "إعادة ضبط"
     },
     "months": [
       "يناير",
@@ -2088,7 +2100,9 @@ window.ORRERY_I18N = {
       "famNea": "近地",
       "famTno": "柯伊伯帶",
       "milkyWay": "銀河帶",
-      "skyBright": "亮度"
+      "skyBright": "亮度",
+      "fullGlobe": "完整 3D 天球",
+      "resetDefaults": "重設預設值"
     },
     "months": [
       "1月",
@@ -2478,7 +2492,9 @@ window.ORRERY_I18N = {
       "famNea": "地球近傍",
       "famTno": "TNO",
       "milkyWay": "天の川",
-      "skyBright": "明るさ"
+      "skyBright": "明るさ",
+      "fullGlobe": "3D 全天球表示",
+      "resetDefaults": "初期設定に戻す"
     },
     "months": [
       "1月",
@@ -2868,7 +2884,9 @@ window.ORRERY_I18N = {
       "famNea": "근지구",
       "famTno": "해왕성외",
       "milkyWay": "은하수",
-      "skyBright": "밝기"
+      "skyBright": "밝기",
+      "fullGlobe": "전체 3D 천구",
+      "resetDefaults": "기본값 복원"
     },
     "months": [
       "1월",
@@ -3257,7 +3275,9 @@ window.ORRERY_I18N = {
       "famNea": "Propinqui",
       "famTno": "Trans-Nept.",
       "milkyWay": "Via Lactea",
-      "skyBright": "Claritas"
+      "skyBright": "Claritas",
+      "fullGlobe": "Sphaera Caelestis 3D",
+      "resetDefaults": "Restituere"
     },
     "months": [
       "IAN",
@@ -3581,7 +3601,9 @@ window.ORRERY_I18N = {
       "famNea": "Γεωπλησίον",
       "famTno": "ΤΝΟ",
       "milkyWay": "Γαλαξίας",
-      "skyBright": "Λαμπρότης"
+      "skyBright": "Λαμπρότης",
+      "fullGlobe": "Πλήρης 3D Οὐράνιος Σφαῖρα",
+      "resetDefaults": "Ἐπαναφορά"
     },
     "months": [
       "ΙΑΝ",
