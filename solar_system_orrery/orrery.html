@@ -111,6 +111,21 @@
     <span data-i18n="minorLabels">Minor Body Labels</span>
     <span class="switch" id="swMinorLabels"></span>
   </div>
+  <div class="toggle-row" id="rowComets">
+    <span data-i18n="comets">Comets (4)</span>
+    <span class="switch on" id="swComets"></span>
+  </div>
+  <div class="toggle-row" id="rowSwarm">
+    <span data-i18n="asteroidSwarm">JPL Asteroid Swarm (2.3k)</span>
+    <span class="switch on" id="swSwarm"></span>
+  </div>
+  <div class="swarm-chips" id="rowSwarmChips">
+    <button class="swarm-chip on" id="chipMba"><span class="dot" style="background:#C8BEA8;"></span><span data-i18n="famMba">Main</span></button>
+    <button class="swarm-chip on" id="chipTjn"><span class="dot" style="background:#9ED4A0;"></span><span data-i18n="famTjn">Trojans</span></button>
+    <button class="swarm-chip on" id="chipHld"><span class="dot" style="background:#E6C885;"></span><span data-i18n="famHld">Hildas</span></button>
+    <button class="swarm-chip on" id="chipNea"><span class="dot" style="background:#EE9F86;"></span><span data-i18n="famNea">NEAs</span></button>
+    <button class="swarm-chip on" id="chipTno"><span class="dot" style="background:#96C4EB;"></span><span data-i18n="famTno">TNOs</span></button>
+  </div>
   <div class="pop-divider"></div>
   <div>
     <div class="pop-section-label" data-i18n="labels">Labels</div>
@@ -181,7 +196,7 @@
     </div>
     <div class="about-sec">
       <h3>Planetary &amp; Minor-Body Orbits</h3>
-      <p>The eight planets use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL Approximate Positions of the Planets</a> (Table 1, 1800–2050 AD, Public Domain), solved from J2000.0 via Newton–Raphson iteration of Kepler's equation. Five named minor bodies and 13 planetary moons use published J2000 osculating elements, with a perturbed-mean lunar model for Earth's Moon; the background asteroid belt dust is procedural.</p>
+      <p>The eight planets use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL Approximate Positions of the Planets</a> (Table 1, 1800–2050 AD, Public Domain), solved from J2000.0 via Newton–Raphson iteration of Kepler's equation. 13 curated minor bodies, 4 iconic comets, and 2,265+ swarm asteroids (Main Belt, Jupiter Trojans, Hildas, NEAs, and Kuiper Belt TNOs) use real osculating elements from the <a href="https://ssd.jpl.nasa.gov/tools/sbdb_query.html" target="_blank" rel="noopener">NASA JPL Small-Body Database (SBDB)</a> (Public Domain), propagated to J2000.0; 13 planetary moons use published J2000 elements alongside a perturbed-mean lunar model for Earth's Moon.</p>
     </div>
     <div class="about-sec">
       <h3>Saturn Rings &amp; Physical Radii</h3>
@@ -262,6 +277,7 @@
 <script src="./i18n.js"></script>
 <script src="./catalog.js"></script>
 <script src="./stars.js"></script>
+<script src="./asteroids.js"></script>
 <script src="./ephemeris.js"></script>
 <script src="./app.js"></script>
 </body>

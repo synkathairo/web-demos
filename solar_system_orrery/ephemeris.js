@@ -14,9 +14,12 @@ function bodyPos(p, ms) {
   let M = normDeg(L - wBar);
   if (M > 180) M -= 360;
   const Mrad = M * DEG2RAD;
-  let E = Mrad + e * Math.sin(Mrad);
-  for (let i = 0; i < 6; i++) {
-    E -= (E - e * Math.sin(E) - Mrad) / (1 - e * Math.cos(E));
+  let E = e > 0.75 ? (Mrad >= 0 ? Mrad + 0.85 * e : Mrad - 0.85 * e) : (Mrad + e * Math.sin(Mrad));
+  const iters = e > 0.75 ? 12 : 6;
+  for (let i = 0; i < iters; i++) {
+    const f = E - e * Math.sin(E) - Mrad;
+    const fp = 1 - e * Math.cos(E);
+    E -= f / Math.max(fp, 1e-6);
   }
   const xo = a * (Math.cos(E) - e);
   const yo = a * Math.sqrt(1 - e * e) * Math.sin(E);
@@ -141,4 +144,20 @@ function earthMoonOffsetAU(earthLonRad, moonAngleRad, ms) {
     zAU: rAU * (sinU * sinI),
     wRad, nodeRad, incRad, a, e
   };
+}
+
+function solveSwarmPosAU(idx, daysSinceJ2000) {
+  const b = idx << 3;
+  const a = SWARM_DATA[b];
+  const e = SWARM_DATA[b + 1];
+  const inc = SWARM_DATA[b + 2];
+  const node = SWARM_DATA[b + 3];
+  const w = SWARM_DATA[b + 4];
+  let M = (SWARM_DATA[b + 5] + SWARM_DATA[b + 6] * daysSinceJ2000) % (Math.PI * 2);
+  if (M < -Math.PI) M += Math.PI * 2;
+  else if (M > Math.PI) M -= Math.PI * 2;
+  let E = e > 0.7 ? (M >= 0 ? M + 0.85 * e : M - 0.85 * e) : (M + e * Math.sin(M));
+  const it = e > 0.7 ? 7 : 3;
+  for (let k = 0; k < it; k++) E -= (E - e * Math.sin(E) - M) / Math.max(1 - e * Math.cos(E), 1e-5);
+  return projectOrbitalPointAU(a, e, E, w, inc, node);
 }

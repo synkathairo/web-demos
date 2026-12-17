@@ -125,6 +125,9 @@ const state = {
   frame: initFrame,
   showMinors: qpBool("minors", true),
   showMinorLabels: qpBool("minorLabels", false),
+  showComets: qpBool("comets", true),
+  showSwarm: qpBool("swarm", true),
+  swarmFamilies: { mba: true, tjn: true, hld: true, nea: true, tno: true },
   showOrbits: qpBool("orbits", true),
   labelMode: initLabelMode,
   showTrails: qpBool("trails", true),
@@ -263,6 +266,23 @@ const belt = [];
 })();
 
 let renderedBodies = [];
+
+const swarmScreenXY = (typeof SWARM_COUNT !== "undefined") ? new Float32Array(SWARM_COUNT * 2) : new Float32Array(0);
+const SWARM_FAM_KEYS = ["famMba", "famTjn", "famHld", "famNea", "famTno"];
+const SWARM_FAM_FALLBACK = ["Main Belt", "Jupiter Trojan", "Hilda Group", "Near-Earth", "Kuiper Belt (TNO)"];
+function parseSwarmMeta(idx) {
+  if (typeof SWARM_META === "undefined" || idx < 0 || idx >= SWARM_META.length) return null;
+  const parts = SWARM_META[idx].split("|");
+  const name = parts[0] || ("Asteroid #" + idx);
+  const H = parts[1] || "";
+  const cls = parts[2] || "";
+  const b = idx << 3;
+  const a = SWARM_DATA[b], e = SWARM_DATA[b + 1], incDeg = SWARM_DATA[b + 2] * RAD2DEG;
+  const famIdx = SWARM_DATA[b + 7] | 0;
+  const famLabel = t(SWARM_FAM_KEYS[famIdx], SWARM_FAM_FALLBACK[famIdx] || "Asteroid");
+  return { idx, name, H, cls, a, e, incDeg, famIdx, famLabel };
+}
+
 let renderedStars = [];
 const deepStarScreenXY = (typeof DEEP_STARS_COUNT !== "undefined") ? new Float32Array(DEEP_STARS_COUNT * 2) : new Float32Array(0);
 function parseDeepStarMeta(idx) {
@@ -553,6 +573,30 @@ function handleTap(x, y, isDbl) {
     return;
   }
 
+  // 3b. Check visible NASA JPL swarm asteroids (zero-GC Float32Array scan)
+  if (state.showSwarm && typeof SWARM_COUNT !== "undefined") {
+    let bestSwarmIdx = -1;
+    let bestSwarmDist = 12;
+    for (let i = 0; i < SWARM_COUNT; i++) {
+      const sx = swarmScreenXY[i << 1];
+      if (isNaN(sx)) continue;
+      const sy = swarmScreenXY[(i << 1) + 1];
+      const dx = x - sx, dy = y - sy;
+      if (dx > 12 || dx < -12 || dy > 12 || dy < -12) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < bestSwarmDist) {
+        bestSwarmDist = d;
+        bestSwarmIdx = i;
+      }
+    }
+    if (bestSwarmIdx >= 0) {
+      state.selectedKind = "swarm";
+      state.selectedId = bestSwarmIdx;
+      updateInspector();
+      return;
+    }
+  }
+
   // 4. Check visible Hipparcos field stars (zero-GC Float32Array scan)
   if (state.starMode === "full" && typeof DEEP_STARS_COUNT !== "undefined") {
     let bestDeepIdx = -1;
@@ -710,6 +754,28 @@ function bindSwitch(rowId, swId, key) {
   });
 }
 bindSwitch("rowMinors", "swMinors", "showMinors");
+bindSwitch("rowComets", "swComets", "showComets");
+function syncSwarmUI() {
+  document.getElementById("swSwarm").classList.toggle("on", state.showSwarm);
+  const rowChips = document.getElementById("rowSwarmChips");
+  if (rowChips) rowChips.style.display = state.showSwarm ? "" : "none";
+}
+document.getElementById("rowSwarm").addEventListener("click", () => {
+  state.showSwarm = !state.showSwarm;
+  syncSwarmUI();
+});
+[
+  ["chipMba", "mba"], ["chipTjn", "tjn"], ["chipHld", "hld"], ["chipNea", "nea"], ["chipTno", "tno"]
+].forEach(([cid, fk]) => {
+  const el = document.getElementById(cid);
+  if (!el) return;
+  el.addEventListener("click", () => {
+    state.swarmFamilies[fk] = !state.swarmFamilies[fk];
+    el.classList.toggle("on", state.swarmFamilies[fk]);
+  });
+});
+document.getElementById("swComets").classList.toggle("on", state.showComets);
+syncSwarmUI();
 bindSwitch("rowMinorLabels", "swMinorLabels", "showMinorLabels");
 function setLabelMode(mode) {
   state.labelMode = mode;
@@ -1041,6 +1107,28 @@ function updateInspector() {
     return;
   }
 
+  if (state.selectedKind === "swarm") {
+    const sw = parseSwarmMeta(state.selectedId);
+    if (!sw) { inspector.classList.remove("visible"); return; }
+    inspector.classList.add("visible");
+    const sCol = theme.isLight ? SWARM_COLORS_LIGHT[sw.famIdx] : SWARM_COLORS_DARK[sw.famIdx];
+    badge.textContent = "✦︎";
+    badge.style.color = sCol;
+    badge.style.borderColor = sCol;
+    document.getElementById("inspName").textContent = sw.name;
+    if (aliasEl) aliasEl.textContent = sw.cls ? ("JPL SBDB · " + sw.cls) : "JPL SBDB";
+    document.getElementById("inspKind").textContent = sw.famLabel;
+    document.getElementById("inspFact").textContent =
+      sw.famLabel + " · a = " + sw.a.toFixed(2) + " AU · e = " + sw.e.toFixed(3) + " · i = " + sw.incDeg.toFixed(1) + "°";
+    document.getElementById("inspM1Lbl").textContent = "a (AU)";
+    document.getElementById("inspM1Val").textContent = sw.a.toFixed(2) + " AU";
+    document.getElementById("inspM2Lbl").textContent = "e / i";
+    document.getElementById("inspM2Val").textContent = sw.e.toFixed(2) + " · " + sw.incDeg.toFixed(0) + "°";
+    document.getElementById("inspM3Lbl").textContent = "Mag H";
+    document.getElementById("inspM3Val").textContent = sw.H ? sw.H : "—";
+    return;
+  }
+
   if (state.selectedKind === "deepstar") {
     const ds = parseDeepStarMeta(state.selectedId);
     if (!ds) { inspector.classList.remove("visible"); return; }
@@ -1076,9 +1164,12 @@ function updateInspector() {
   badge.style.color = theme.isLight ? col : found.p.glow;
   badge.style.borderColor = col;
   document.getElementById("inspName").textContent = tBody(found.p.id, found.p.name);
-  const kindLbl = found.p.kind === "minor"
-    ? (found.p.id === "pluto" || found.p.id === "ceres" ? t("dwarf", "Dwarf Planet") : t("asteroid", "Asteroid"))
-    : t("planet", "Planet");
+  const DWARF_IDS = { pluto: 1, ceres: 1, eris: 1, haumea: 1, makemake: 1, sedna: 1 };
+  const kindLbl = found.p.kind === "comet"
+    ? t("comet", "Comet")
+    : found.p.kind === "minor"
+      ? (DWARF_IDS[found.p.id] ? t("dwarf", "Dwarf Planet") : t("asteroid", "Asteroid"))
+      : t("planet", "Planet");
   document.getElementById("inspKind").textContent = kindLbl;
   document.getElementById("inspFact").textContent = tFact(found.p.id, found.p.fact);
   document.getElementById("inspM1Lbl").textContent = t("mSunDist", "Sun Dist");
@@ -1229,7 +1320,7 @@ function render(now) {
       const prj = project3D(fSunOffX, fSunOffY, fSunOffZ);
       tx = prj.sx; ty = prj.sy; foundT = true;
     } else if (ft.kind === "body") {
-      const b = [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === ft.id);
+      const b = [...fPList, ...(state.showMinors ? MINOR_BODIES : []), ...(state.showComets && typeof COMETS !== "undefined" ? COMETS : [])].find(x => x.id === ft.id);
       if (b) {
         const v = fVec(b);
         const prj = project3D(fSunOffX + v.x3, fSunOffY + v.y3, fSunOffZ + v.z3);
@@ -1709,24 +1800,104 @@ function render(now) {
   const sunX = cx + sunProj.sx;
   const sunY = cy + sunProj.sy;
 
-  if (state.view === "full") {
-    const drift = (state.simTimeMs / 86400000) * 0.0022;
-    ctx.fillStyle = theme.beltColor;
-    for (const b of belt) {
-      const a = b.angle + drift;
-      const r = radiusToPx(b.au);
-      const bp = project3D(sunX3 + Math.cos(a) * r, sunY3 + Math.sin(a) * r, sunZ3 + Math.sin(b.inc || 0) * r);
-      ctx.globalAlpha = b.alpha;
+  // Real NASA JPL SBDB Asteroid & TNO Swarm (replaces procedural belt when enabled)
+  if (state.showSwarm && typeof SWARM_COUNT !== "undefined") {
+    const daysSinceJ2000 = toJD(state.simTimeMs) - 2451545.0;
+    const pal = theme.isLight ? SWARM_COLORS_LIGHT : SWARM_COLORS_DARK;
+    const selSwarm = state.selectedKind === "swarm" ? state.selectedId : -1;
+    let selSwX = NaN, selSwY = NaN;
+    let lastCol = "";
+    const yaw = state.yawDeg * DEG2RAD, tilt = state.tiltDeg * DEG2RAD;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+    for (let i = 0; i < SWARM_COUNT; i++) {
+      const famIdx = SWARM_DATA[(i << 3) + 7] | 0;
+      const famKey = SWARM_FAMILIES[famIdx];
+      if (!state.swarmFamilies[famKey] && i !== selSwarm) {
+        swarmScreenXY[i << 1] = NaN;
+        continue;
+      }
+      if (state.view === "inner" && famIdx !== 3 && i !== selSwarm) {
+        swarmScreenXY[i << 1] = NaN;
+        continue;
+      }
+      const pos = solveSwarmPosAU(i, daysSinceJ2000);
+      const rAU = Math.hypot(pos.xAU, pos.yAU, pos.zAU);
+      const rPx = radiusToPx(rAU);
+      const scale = rAU > 1e-6 ? (rPx / rAU) : 0;
+      const wx = sunX3 + pos.xAU * scale;
+      const wy = sunY3 + pos.yAU * scale;
+      const wz = sunZ3 + pos.zAU * scale;
+      const rx = wx * cosY + wy * sinY;
+      const ry = -wx * sinY + wy * cosY;
+      const sx = cx + rx;
+      const sy = cy - (ry * cosT + wz * sinT);
+      if (sx < -6 || sx > w + 6 || sy < -6 || sy > h + 6) {
+        swarmScreenXY[i << 1] = NaN;
+        continue;
+      }
+      swarmScreenXY[i << 1] = sx;
+      swarmScreenXY[(i << 1) + 1] = sy;
+      if (i === selSwarm) { selSwX = sx; selSwY = sy; }
+      const col = pal[famIdx];
+      if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
+      ctx.globalAlpha = i === selSwarm ? 1.0 : (theme.isLight ? 0.34 : 0.38);
+      const sz = i === selSwarm ? 2.6 : (famIdx === 0 ? 1.25 : 1.45);
+      ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+    }
+    // Highlight tapped swarm asteroid with its full 3D Keplerian orbit & label
+    if (selSwarm >= 0) {
+      const b = selSwarm << 3;
+      const a = SWARM_DATA[b], e = SWARM_DATA[b + 1], inc = SWARM_DATA[b + 2], node = SWARM_DATA[b + 3], wR = SWARM_DATA[b + 4];
+      ctx.strokeStyle = theme.accent;
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(cx + bp.sx, cy + bp.sy, b.size, 0, Math.PI * 2);
-      ctx.fill();
+      const NSEG = 144;
+      for (let s = 0; s <= NSEG; s++) {
+        const E = (s / NSEG) * Math.PI * 2;
+        const p3 = projectOrbitalPointAU(a, e, E, wR, inc, node);
+        const rA = Math.hypot(p3.xAU, p3.yAU, p3.zAU);
+        const sc = rA > 1e-6 ? (radiusToPx(rA) / rA) : 0;
+        const pr = project3D(sunX3 + p3.xAU * sc, sunY3 + p3.yAU * sc, sunZ3 + p3.zAU * sc);
+        if (s === 0) ctx.moveTo(cx + pr.sx, cy + pr.sy);
+        else ctx.lineTo(cx + pr.sx, cy + pr.sy);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (!isNaN(selSwX)) {
+        const swm = parseSwarmMeta(selSwarm);
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(selSwX, selSwY, 7, 0, Math.PI * 2);
+        ctx.stroke();
+        if (swm) {
+          ctx.font = theme.style === "atlas"
+            ? 'italic 10px "Baskerville", Georgia, serif'
+            : theme.style === "flight"
+              ? '500 9px "SF Mono", "Menlo", monospace'
+              : "500 9.5px -apple-system, sans-serif";
+          ctx.fillStyle = theme.accent;
+          ctx.fillText(swm.name, selSwX + 10, selSwY + 3);
+        }
+      }
     }
     ctx.globalAlpha = 1;
+  } else if (swarmScreenXY.length) {
+    swarmScreenXY.fill(NaN);
   }
 
-  const activeMinors = state.showMinors
-    ? (state.view === "inner" ? [] : MINOR_BODIES)
-    : [];
+  const activeMinors = [
+    ...(state.showMinors
+      ? (state.view === "inner" ? MINOR_BODIES.filter(m => m.id === "bennu" || m.id === "apophis") : MINOR_BODIES)
+      : []),
+    ...(state.showComets && typeof COMETS !== "undefined"
+      ? (state.view === "inner" ? COMETS.filter(c => c.id === "encke") : COMETS)
+      : [])
+  ];
 
   renderedBodies = [];
   renderedMoon = null;
@@ -1747,7 +1918,7 @@ function render(now) {
 
   // Draw orbits & wakes (Tychonic orbits + true Ptolemaic epicycle trails in Geocentric mode)
   for (const rb of allBodies) {
-    const isMinor = rb.p.kind === "minor";
+    const isMinor = rb.p.kind === "minor" || rb.p.kind === "comet";
     const isEarth = rb.p.id === "earth";
     const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
     if (state.showOrbits || rb.isSelected) {
@@ -2015,8 +2186,28 @@ function render(now) {
       continue;
     }
     const rb = item.rb;
-    const isMinor = rb.p.kind === "minor";
+    const isMinor = rb.p.kind === "minor" || rb.p.kind === "comet";
     const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
+    // Subtle anti-solar ion/dust tail for active comets within ~8 AU of the Sun
+    if (rb.p.kind === "comet" && rb.r < 8.0) {
+      const dxS = rb.x - sunX, dyS = rb.y - sunY;
+      const distS = Math.hypot(dxS, dyS);
+      if (distS > 2) {
+        const tailLen = Math.min(44, Math.max(10, (8.0 - rb.r) * 5.2));
+        const tx = rb.x + (dxS / distS) * tailLen;
+        const ty = rb.y + (dyS / distS) * tailLen;
+        const tg = ctx.createLinearGradient(rb.x, rb.y, tx, ty);
+        tg.addColorStop(0, theme.isLight ? "rgba(45,107,148,0.55)" : "rgba(165,222,255,0.62)");
+        tg.addColorStop(1, "rgba(165,222,255,0)");
+        ctx.strokeStyle = tg;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(rb.x, rb.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+      }
+    }
     const pr = useTrueSizes
       ? Math.max(1.2, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
       : (rb.p.radiusPx[state.view] * (isMinor ? 0.9 : 0.82) * zoomScale);

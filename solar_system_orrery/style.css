@@ -807,3 +807,36 @@ html[lang^="zh"] .metric-val, html[lang="ja"] .metric-val, html[lang="ko"] .metr
     border-bottom: 1px solid var(--accent-soft);
   }
   .about-sec a:hover { border-bottom-color: var(--accent); }
+
+  .swarm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 2px 6px 6px 14px;
+  }
+  .swarm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+    background: var(--btn-bg);
+    color: var(--muted);
+    font-family: var(--ui-font);
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+  .swarm-chip .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .swarm-chip.on {
+    color: var(--text);
+    border-color: var(--hairline-active);
+    background: var(--accent-soft);
+  }

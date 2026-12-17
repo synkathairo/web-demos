@@ -104,7 +104,15 @@ window.ORRERY_I18N = {
       "starsBright": "Bright",
       "starsFull": "Full (5k)",
       "starMagLimit": "Mag Limit",
-      "aboutBtn": "Sources & Methodology"
+      "aboutBtn": "Sources & Methodology",
+      "comets": "Comets (4)",
+      "comet": "Comet",
+      "asteroidSwarm": "JPL Asteroid Swarm",
+      "famMba": "Main Belt",
+      "famTjn": "Trojans",
+      "famHld": "Hildas",
+      "famNea": "NEAs",
+      "famTno": "TNOs"
     },
     "months": [
       "JAN",
@@ -158,7 +166,19 @@ window.ORRERY_I18N = {
       "titania": "Titania",
       "oberon": "Oberon",
       "triton": "Triton",
-      "charon": "Charon"
+      "charon": "Charon",
+      "hygiea": "Hygiea",
+      "psyche": "Psyche",
+      "bennu": "Bennu",
+      "apophis": "Apophis",
+      "haumea": "Haumea",
+      "makemake": "Makemake",
+      "eris": "Eris",
+      "sedna": "Sedna",
+      "halley": "1P/Halley",
+      "encke": "2P/Encke",
+      "churyumov": "67P/C–G",
+      "halebopp": "Hale–Bopp"
     },
     "zodiac": {
       "PSC": "Pisces",
@@ -320,7 +340,15 @@ window.ORRERY_I18N = {
       "starsBright": "Hell",
       "starsFull": "Alle (5k)",
       "starMagLimit": "Grenzmag.",
-      "aboutBtn": "Quellen & Methodik"
+      "aboutBtn": "Quellen & Methodik",
+      "comets": "Kometen (4)",
+      "comet": "Komet",
+      "asteroidSwarm": "JPL-Asteroidenschwarm",
+      "famMba": "Hauptgürtel",
+      "famTjn": "Trojaner",
+      "famHld": "Hildas",
+      "famNea": "NEAs",
+      "famTno": "TNOs"
     },
     "months": [
       "JAN",
@@ -374,7 +402,19 @@ window.ORRERY_I18N = {
       "titania": "Titania",
       "oberon": "Oberon",
       "triton": "Triton",
-      "charon": "Charon"
+      "charon": "Charon",
+      "hygiea": "Hygiea",
+      "psyche": "Psyche",
+      "bennu": "Bennu",
+      "apophis": "Apophis",
+      "haumea": "Haumea",
+      "makemake": "Makemake",
+      "eris": "Eris",
+      "sedna": "Sedna",
+      "halley": "1P/Halley",
+      "encke": "2P/Encke",
+      "churyumov": "67P/T–G",
+      "halebopp": "Hale–Bopp"
     },
     "zodiac": {
       "PSC": "Fische",
@@ -617,7 +657,15 @@ window.ORRERY_I18N = {
       "starsBright": "Brillantes",
       "starsFull": "Cielo (5k)",
       "starMagLimit": "Mag. máx.",
-      "aboutBtn": "Fuentes y metodología"
+      "aboutBtn": "Fuentes y metodología",
+      "comets": "Cometas (4)",
+      "comet": "Cometa",
+      "asteroidSwarm": "Enjambre JPL",
+      "famMba": "Cinturón",
+      "famTjn": "Troyanos",
+      "famHld": "Hildas",
+      "famNea": "NEAs",
+      "famTno": "TNOs"
     },
     "months": [
       "ENE",
@@ -671,7 +719,19 @@ window.ORRERY_I18N = {
       "titania": "Titania",
       "oberon": "Oberón",
       "triton": "Tritón",
-      "charon": "Caronte"
+      "charon": "Caronte",
+      "hygiea": "Higía",
+      "psyche": "Psique",
+      "bennu": "Bennu",
+      "apophis": "Apofis",
+      "haumea": "Haumea",
+      "makemake": "Makemake",
+      "eris": "Eris",
+      "sedna": "Sedna",
+      "halley": "1P/Halley",
+      "encke": "2P/Encke",
+      "churyumov": "67P/C–G",
+      "halebopp": "Hale–Bopp"
     },
     "zodiac": {
       "PSC": "Piscis",
@@ -918,7 +978,15 @@ window.ORRERY_I18N = {
       "starsBright": "Brillantes",
       "starsFull": "Ciel (5k)",
       "starMagLimit": "Mag. max",
-      "aboutBtn": "Sources et méthodologie"
+      "aboutBtn": "Sources et méthodologie",
+      "comets": "Comètes (4)",
+      "comet": "Comète",
+      "asteroidSwarm": "Essaim JPL",
+      "famMba": "Ceinture",
+      "famTjn": "Troyens",
+      "famHld": "Hildas",
+      "famNea": "Géocroiseurs",
+      "famTno": "TNO"
     },
     "months": [
       "JAN",
@@ -972,7 +1040,19 @@ window.ORRERY_I18N = {
       "titania": "Titania",
       "oberon": "Obéron",
       "triton": "Triton",
-      "charon": "Charon"
+      "charon": "Charon",
+      "hygiea": "Hygie",
+      "psyche": "Psyché",
+      "bennu": "Bénou",
+      "apophis": "Apophis",
+      "haumea": "Hauméa",
+      "makemake": "Makémaké",
+      "eris": "Éris",
+      "sedna": "Sedna",
+      "halley": "1P/Halley",
+      "encke": "2P/Encke",
+      "churyumov": "67P/T–G",
+      "halebopp": "Hale–Bopp"
     },
     "zodiac": {
       "PSC": "Poissons",
@@ -1215,7 +1295,15 @@ window.ORRERY_I18N = {
       "starsBright": "Яркие",
       "starsFull": "Небо (5k)",
       "starMagLimit": "Зв. вел.",
-      "aboutBtn": "Источники и методика"
+      "aboutBtn": "Источники и методика",
+      "comets": "Кометы (4)",
+      "comet": "Комета",
+      "asteroidSwarm": "Рой астероидов JPL",
+      "famMba": "Пояс",
+      "famTjn": "Троянцы",
+      "famHld": "Хильды",
+      "famNea": "АСЗ",
+      "famTno": "ТНО"
     },
     "months": [
       "ЯНВ",
@@ -1269,7 +1357,19 @@ window.ORRERY_I18N = {
       "titania": "Титания",
       "oberon": "Оберон",
       "triton": "Тритон",
-      "charon": "Харон"
+      "charon": "Харон",
+      "hygiea": "Гигея",
+      "psyche": "Психея",
+      "bennu": "Бенну",
+      "apophis": "Апофис",
+      "haumea": "Хаумеа",
+      "makemake": "Макемаке",
+      "eris": "Эрида",
+      "sedna": "Седна",
+      "halley": "1P/Галлея",
+      "encke": "2P/Энке",
+      "churyumov": "67P/Ч–Г",
+      "halebopp": "Хейла–Боппа"
     },
     "zodiac": {
       "PSC": "Рыбы",
@@ -1581,7 +1681,15 @@ window.ORRERY_I18N = {
       "starsBright": "لامعة",
       "starsFull": "كامل (5k)",
       "starMagLimit": "حد القدر",
-      "aboutBtn": "المصادر والمنهجية"
+      "aboutBtn": "المصادر والمنهجية",
+      "comets": "المذنبات (4)",
+      "comet": "مذنب",
+      "asteroidSwarm": "حزام كويكبات JPL",
+      "famMba": "الرئيسي",
+      "famTjn": "طروادة",
+      "famHld": "هيلدا",
+      "famNea": "قريبة",
+      "famTno": "كايبر"
     },
     "months": [
       "يناير",
@@ -1635,7 +1743,19 @@ window.ORRERY_I18N = {
       "titania": "تيتانيا",
       "oberon": "أوبيرون",
       "triton": "تريتون",
-      "charon": "شارون"
+      "charon": "شارون",
+      "hygiea": "هيجيا",
+      "psyche": "سايكي",
+      "bennu": "بينو",
+      "apophis": "أبوفيس",
+      "haumea": "هاوميا",
+      "makemake": "ماكيماكي",
+      "eris": "إيريس",
+      "sedna": "سيدنا",
+      "halley": "مذنب هالي",
+      "encke": "مذنب إنكي",
+      "churyumov": "67P/تشوريوموف",
+      "halebopp": "هيل-بوب"
     },
     "zodiac": {
       "PSC": "الحوت",
@@ -1946,7 +2066,15 @@ window.ORRERY_I18N = {
       "starsBright": "亮星",
       "starsFull": "全天 (5k)",
       "starMagLimit": "星等上限",
-      "aboutBtn": "資料來源與方法"
+      "aboutBtn": "資料來源與方法",
+      "comets": "彗星 (4)",
+      "comet": "彗星",
+      "asteroidSwarm": "JPL 真實小行星群",
+      "famMba": "主帶",
+      "famTjn": "特洛伊",
+      "famHld": "希爾達",
+      "famNea": "近地",
+      "famTno": "柯伊伯帶"
     },
     "months": [
       "1月",
@@ -2000,7 +2128,19 @@ window.ORRERY_I18N = {
       "titania": "天衛三",
       "oberon": "天衛四",
       "triton": "海衛一",
-      "charon": "冥衛一"
+      "charon": "冥衛一",
+      "hygiea": "健神星",
+      "psyche": "靈神星",
+      "bennu": "貝努",
+      "apophis": "阿波菲斯",
+      "haumea": "妊神星",
+      "makemake": "鳥神星",
+      "eris": "鬩神星",
+      "sedna": "賽德娜",
+      "halley": "哈雷彗星",
+      "encke": "恩克彗星",
+      "churyumov": "67P彗星",
+      "halebopp": "海爾-波普彗星"
     },
     "zodiac": {
       "PSC": "雙魚座",
@@ -2314,7 +2454,15 @@ window.ORRERY_I18N = {
       "starsBright": "輝星",
       "starsFull": "全天 (5k)",
       "starMagLimit": "限界等級",
-      "aboutBtn": "データ出典・計算手法"
+      "aboutBtn": "データ出典・計算手法",
+      "comets": "彗星 (4)",
+      "comet": "彗星",
+      "asteroidSwarm": "JPL 小惑星群",
+      "famMba": "主帯",
+      "famTjn": "トロヤ群",
+      "famHld": "ヒルダ群",
+      "famNea": "地球近傍",
+      "famTno": "TNO"
     },
     "months": [
       "1月",
@@ -2368,7 +2516,19 @@ window.ORRERY_I18N = {
       "titania": "チタニア",
       "oberon": "オベロン",
       "triton": "トリトン",
-      "charon": "カロン"
+      "charon": "カロン",
+      "hygiea": "ヒギエア",
+      "psyche": "プシケ",
+      "bennu": "ベンヌ",
+      "apophis": "アポフィス",
+      "haumea": "ハウメア",
+      "makemake": "マケマケ",
+      "eris": "エリス",
+      "sedna": "セドナ",
+      "halley": "ハレー彗星",
+      "encke": "エンケ彗星",
+      "churyumov": "67P彗星",
+      "halebopp": "ヘール・ボップ彗星"
     },
     "zodiac": {
       "PSC": "うお座",
@@ -2682,7 +2842,15 @@ window.ORRERY_I18N = {
       "starsBright": "밝은 별",
       "starsFull": "전천 (5k)",
       "starMagLimit": "한계 등급",
-      "aboutBtn": "데이터 출처 및 방법론"
+      "aboutBtn": "데이터 출처 및 방법론",
+      "comets": "혜성 (4)",
+      "comet": "혜성",
+      "asteroidSwarm": "JPL 소행성군",
+      "famMba": "소행성대",
+      "famTjn": "트로이군",
+      "famHld": "힐다군",
+      "famNea": "근지구",
+      "famTno": "해왕성외"
     },
     "months": [
       "1월",
@@ -2736,7 +2904,19 @@ window.ORRERY_I18N = {
       "titania": "티타니아",
       "oberon": "오베론",
       "triton": "트리톤",
-      "charon": "카론"
+      "charon": "카론",
+      "hygiea": "히기에아",
+      "psyche": "프시케",
+      "bennu": "베누",
+      "apophis": "아포피스",
+      "haumea": "하우메아",
+      "makemake": "마케마케",
+      "eris": "에리스",
+      "sedna": "세드나",
+      "halley": "핼리 혜성",
+      "encke": "엥케 혜성",
+      "churyumov": "67P 혜성",
+      "halebopp": "헤일-밥 혜성"
     },
     "zodiac": {
       "PSC": "물고기자리",
@@ -3049,7 +3229,15 @@ window.ORRERY_I18N = {
       "starsBright": "Clarae",
       "starsFull": "Omnes (5k)",
       "starMagLimit": "Mag. max",
-      "aboutBtn": "Fontes et Methodus"
+      "aboutBtn": "Fontes et Methodus",
+      "comets": "Cometae (4)",
+      "comet": "Cometa",
+      "asteroidSwarm": "Examen JPL",
+      "famMba": "Zona",
+      "famTjn": "Troiani",
+      "famHld": "Hildae",
+      "famNea": "Propinqui",
+      "famTno": "Trans-Nept."
     },
     "months": [
       "IAN",
@@ -3103,7 +3291,19 @@ window.ORRERY_I18N = {
       "titania": "Titania",
       "oberon": "Oberon",
       "triton": "Triton",
-      "charon": "Charon"
+      "charon": "Charon",
+      "hygiea": "Hygiea",
+      "psyche": "Psyche",
+      "bennu": "Bennu",
+      "apophis": "Apophis",
+      "haumea": "Haumea",
+      "makemake": "Makemake",
+      "eris": "Eris",
+      "sedna": "Sedna",
+      "halley": "Cometa Halley",
+      "encke": "Cometa Encke",
+      "churyumov": "67P/C–G",
+      "halebopp": "Hale–Bopp"
     },
     "zodiac": {
       "PSC": "Pisces",
@@ -3351,7 +3551,15 @@ window.ORRERY_I18N = {
       "starsBright": "Λαμπροί",
       "starsFull": "Πάντες (5k)",
       "starMagLimit": "Ὅριον μεγ.",
-      "aboutBtn": "Πηγαὶ καὶ Μέθοδος"
+      "aboutBtn": "Πηγαὶ καὶ Μέθοδος",
+      "comets": "Κομῆται (4)",
+      "comet": "Κομήτης",
+      "asteroidSwarm": "Σμῆνος JPL",
+      "famMba": "Ζώνη",
+      "famTjn": "Τρῶες",
+      "famHld": "Χίλντα",
+      "famNea": "Γεωπλησίον",
+      "famTno": "ΤΝΟ"
     },
     "months": [
       "ΙΑΝ",
@@ -3405,7 +3613,19 @@ window.ORRERY_I18N = {
       "titania": "Τιτανία",
       "oberon": "Ὄβερον",
       "triton": "Τρίτων",
-      "charon": "Χάρων"
+      "charon": "Χάρων",
+      "hygiea": "Ὑγίεια",
+      "psyche": "Ψυχή",
+      "bennu": "Μπέννου",
+      "apophis": "Ἄποφις",
+      "haumea": "Χαουμέα",
+      "makemake": "Μακεμάκε",
+      "eris": "Ἔρις",
+      "sedna": "Σέντνα",
+      "halley": "Κομήτης Χάλεϋ",
+      "encke": "Κομήτης Ἔνκε",
+      "churyumov": "67P/Τσ–Γκ",
+      "halebopp": "Χέιλ–Μποπ"
     },
     "zodiac": {
       "PSC": "Ἰχθύες",
