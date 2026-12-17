@@ -1,0 +1,2262 @@
+// Solar System Orrery — Application State, UI & Renderer
+const canvas = document.getElementById("orrery");
+const ctx = canvas.getContext("2d");
+
+// URL query parameters (works on GitHub Pages, Netlify, Vercel, or inside an <iframe>)
+// Example: ?style=atlas&appearance=auto&view=inner&orbit=true&frame=geo&labels=symbols&play=1
+const urlParams = new URLSearchParams(window.location.search);
+function qpStr(k, allowed, fallback) {
+  const v = (urlParams.get(k) || "").toLowerCase();
+  return allowed.includes(v) ? v : fallback;
+}
+function qpBool(k, fallback) {
+  const v = (urlParams.get(k) || "").toLowerCase();
+  if (v === "1" || v === "true" || v === "on") return true;
+  if (v === "0" || v === "false" || v === "off") return false;
+  return fallback;
+}
+const initStyle = qpStr("style", ["brass", "flight", "atlas", "void"], "brass");
+const hasApp = urlParams.has("appearance");
+const initAppearance = hasApp
+  ? qpStr("appearance", ["dark", "light", "auto"], "dark")
+  : (initStyle === "atlas" ? "light" : "dark");
+const initView = qpStr("view", ["full", "inner"], "full");
+const initOrbit = qpStr("orbit", ["elliptic", "circular", "true"], "elliptic");
+const initFrame = qpStr("frame", ["helio", "geo"], "helio");
+let initLabelMode = "names";
+const rawLbl = (urlParams.get("labels") || "").toLowerCase();
+if (rawLbl === "names" || rawLbl === "symbols" || rawLbl === "off") initLabelMode = rawLbl;
+else if (rawLbl === "0" || rawLbl === "false") initLabelMode = "off";
+else if (urlParams.get("symbols") === "1") initLabelMode = "symbols";
+
+let initTimeMs = Date.now();
+const rawDate = urlParams.get("date");
+if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+  const parsed = new Date(rawDate + "T12:00:00");
+  if (!isNaN(parsed.getTime())) initTimeMs = parsed.getTime();
+}
+const initSpeed = urlParams.has("speed") && !isNaN(Number(urlParams.get("speed")))
+  ? Math.max(-180, Math.min(180, Math.round(Number(urlParams.get("speed")))))
+  : 15;
+
+const I18N_MAP = (typeof window !== "undefined" && window.ORRERY_I18N) ? window.ORRERY_I18N : null;
+const I18N_KEYS = I18N_MAP ? Object.keys(I18N_MAP) : ["en"];
+let initLang = "en";
+const rawLang = (urlParams.get("lang") || "").toLowerCase();
+if (I18N_MAP && I18N_MAP[rawLang]) {
+  initLang = rawLang;
+} else {
+  try {
+    const savedLang = (localStorage.getItem("orrery_lang") || "").toLowerCase();
+    if (I18N_MAP && I18N_MAP[savedLang]) initLang = savedLang;
+  } catch (e) {}
+}
+
+function curLocale() {
+  return (I18N_MAP && (I18N_MAP[state.lang] || I18N_MAP.en)) || null;
+}
+function t(key, fallback) {
+  const loc = curLocale();
+  return (loc && loc.ui && loc.ui[key] != null) ? loc.ui[key] : fallback;
+}
+function tBody(id, fallback) {
+  const loc = curLocale();
+  return (loc && loc.bodies && loc.bodies[id]) ? loc.bodies[id] : fallback;
+}
+function tZodiac(abbr, fallback) {
+  const loc = curLocale();
+  return (loc && loc.zodiac && loc.zodiac[abbr]) ? loc.zodiac[abbr] : fallback;
+}
+function tStar(name, bayer) {
+  const loc = curLocale();
+  if (loc && loc.stars && loc.stars[name]) return loc.stars[name];
+  if (loc && loc.starFallback === "bayer" && bayer) return bayer;
+  return name;
+}
+function tStarAlias(name) {
+  const loc = curLocale();
+  return (loc && loc.starAliases && loc.starAliases[name]) ? loc.starAliases[name] : "";
+}
+function tStarInfo(st) {
+  const loc = curLocale();
+  if (loc && loc.starInfo && st.id && st.id.startsWith("star_")) {
+    const idx = Number(st.id.slice(5));
+    if (!isNaN(idx) && loc.starInfo[idx]) {
+      const spec = st.info.split(" · ")[0];
+      return spec + " · " + loc.starInfo[idx];
+    }
+  }
+  return st.info;
+}
+function isNoItalicLang() {
+  return state.lang === "zh" || state.lang === "ja" || state.lang === "ko" || state.lang === "ar";
+}
+function tPhase(idx, fallback) {
+  const loc = curLocale();
+  return (loc && loc.phases && loc.phases[idx]) ? loc.phases[idx] : fallback;
+}
+function tFact(id, fallback) {
+  const loc = curLocale();
+  return (loc && loc.facts && loc.facts[id]) ? loc.facts[id] : fallback;
+}
+function formatDate(d) {
+  const loc = curLocale();
+  const months = (loc && loc.months) ? loc.months : ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  const fmt = (loc && loc.dateFmt) ? loc.dateFmt : "{M} {D}, {Y}";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return fmt
+    .replace("{Y}", String(d.getFullYear()))
+    .replace("{M}", months[d.getMonth()])
+    .replace("{m}", mm)
+    .replace("{D}", dd);
+}
+
+const state = {
+  lang: initLang,
+  simTimeMs: initTimeMs,
+  playing: qpBool("play", true),
+  daysPerSec: initSpeed,
+  view: initView,
+  style: initStyle,
+  appearance: initAppearance,
+  theme: initStyle,
+  orbitMode: initOrbit,
+  frame: initFrame,
+  showMinors: qpBool("minors", true),
+  showMinorLabels: qpBool("minorLabels", false),
+  showOrbits: qpBool("orbits", true),
+  labelMode: initLabelMode,
+  showTrails: qpBool("trails", true),
+  showZodiac: qpBool("zodiac", true),
+  constellationMode: (function() {
+    const v = (urlParams.get("constellations") || "").toLowerCase();
+    if (v === "all" || v === "88") return "all";
+    if (v === "zodiac" || v === "12" || v === "1" || v === "true" || v === "on") return "zodiac";
+    return "off";
+  })(),
+  starMode: (function() {
+    const v = (urlParams.get("stars") || "").toLowerCase();
+    if (v === "0" || v === "false" || v === "off") return "off";
+    if (v === "bright" || v === "76") return "bright";
+    return "full";
+  })(),
+  starMagLimit: (function() {
+    const v = Number(urlParams.get("starMag"));
+    return (urlParams.has("starMag") && !isNaN(v)) ? Math.max(2.5, Math.min(6.0, Math.round(v * 10) / 10)) : 5.5;
+  })(),
+  showStarLabels: qpBool("starLabels", false),
+  planetShading: qpStr("shading", ["auto", "shaded", "flat"], "auto"),
+  menuOpen: false,
+  selectedKind: null, // "body" | "sun" | "moon" | "zodiac" | "star"
+  selectedId: null,
+  trueSizes: qpBool("trueSizes", false),
+  followTarget: null,
+  followGlide: 0,
+  targetZoom: null,
+  zoom: 1.0,
+  panX: 0,
+  panY: 0,
+  tiltDeg: urlParams.has("tilt") && !isNaN(Number(urlParams.get("tilt"))) ? Math.max(0, Math.min(90, Math.round(Number(urlParams.get("tilt"))))) : 0,
+  yawDeg: urlParams.has("yaw") && !isNaN(Number(urlParams.get("yaw"))) ? ((Math.round(Number(urlParams.get("yaw"))) % 360) + 360) % 360 : 0
+};
+
+function currentTheme() {
+  return THEMES[state.theme] || THEMES.brass;
+}
+
+function systemPrefersDark() {
+  return window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)").matches : true;
+}
+
+function applyTheme(style, appearance) {
+  if (style === "brass" || style === "flight" || style === "atlas" || style === "void") state.style = style;
+  if (appearance === "dark" || appearance === "light" || appearance === "auto") state.appearance = appearance;
+  const useLight = state.appearance === "light" || (state.appearance === "auto" && !systemPrefersDark());
+  const id = useLight ? (state.style + "_light") : state.style;
+  if (!THEMES[id]) return;
+  state.theme = id;
+  const c = THEMES[id].css;
+  const root = document.documentElement;
+  root.style.setProperty("--bg", c.bg);
+  root.style.setProperty("--glass", c.glass);
+  root.style.setProperty("--glass-strong", c.glassStrong);
+  root.style.setProperty("--hairline", c.hairline);
+  root.style.setProperty("--hairline-active", c.hairlineActive);
+  root.style.setProperty("--text", c.text);
+  root.style.setProperty("--muted", c.muted);
+  root.style.setProperty("--accent", c.accent);
+  root.style.setProperty("--accent-soft", c.accentSoft);
+  root.style.setProperty("--live-dot", c.liveDot);
+  const isEl = state.lang === "el";
+  const elSerif = '"Palatino", "Palatino Linotype", "Times New Roman", "Noto Serif", serif';
+  const elSans = '"Helvetica Neue", "Lucida Grande", "Arial", -apple-system, sans-serif';
+  const elMono = '"Menlo", "DejaVu Sans Mono", "Consolas", monospace';
+  const cjkSerifMap = {
+    zh: '"Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", "SimSun", serif',
+    ja: '"Hiragino Mincho ProN", "YuMincho", "Noto Serif CJK JP", serif',
+    ko: '"AppleMyungjo", "Batang", "Noto Serif CJK KR", serif'
+  };
+  const cjkSansMap = {
+    zh: '"PingFang TC", "PingFang SC", "Noto Sans CJK TC", "Microsoft JhengHei", -apple-system, sans-serif',
+    ja: '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Meiryo", -apple-system, sans-serif',
+    ko: '"Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", -apple-system, sans-serif'
+  };
+  const cjkSerif = cjkSerifMap[state.lang];
+  const cjkSans = cjkSansMap[state.lang];
+  let titleFont = c.titleFont;
+  let uiFont = c.uiFont;
+  if (isEl) {
+    titleFont = state.style === "flight" ? elMono : state.style === "void" ? elSans : elSerif;
+    uiFont = state.style === "atlas" ? elSerif : state.style === "flight" ? elMono : elSans;
+  } else if (cjkSerif) {
+    titleFont = state.style === "flight" ? c.titleFont : state.style === "void" ? cjkSans : cjkSerif;
+    uiFont = state.style === "atlas" ? cjkSerif : cjkSans;
+  }
+  root.style.setProperty("--title-font", titleFont);
+  root.style.setProperty("--ui-font", uiFont);
+  root.style.setProperty("--mono-font", isEl ? elMono : c.monoFont);
+  root.style.setProperty("--title-weight", c.titleWeight);
+  root.style.setProperty("--radius-dock", c.radiusDock);
+  root.style.setProperty("--radius-card", c.radiusCard);
+  root.style.setProperty("--radius-pill", c.radiusPill);
+  root.style.setProperty("--blur", c.blur);
+  root.style.setProperty("--btn-bg", c.btnBg);
+  root.style.setProperty("--track-bg", c.trackBg);
+  root.style.setProperty("--thumb-bg", c.thumbBg);
+  root.style.colorScheme = c.colorScheme;
+  const mtc = document.getElementById("metaThemeColor");
+  if (mtc) mtc.setAttribute("content", c.bg);
+
+  document.getElementById("themeBrass").classList.toggle("active", state.style === "brass");
+  document.getElementById("themeFlight").classList.toggle("active", state.style === "flight");
+  document.getElementById("themeAtlas").classList.toggle("active", state.style === "atlas");
+  document.getElementById("themeVoid").classList.toggle("active", state.style === "void");
+  document.getElementById("appDark").classList.toggle("active", state.appearance === "dark");
+  document.getElementById("appLight").classList.toggle("active", state.appearance === "light");
+  document.getElementById("appAuto").classList.toggle("active", state.appearance === "auto");
+  if (state.selectedId) updateInspector();
+}
+
+function maxZoomForMode() {
+  if (state.orbitMode !== "true") return 8.0;
+  return state.view === "inner" ? 30000.0 : 250000.0;
+}
+
+const belt = [];
+(function initCosmos() {
+  let s = 13379;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let i = 0; i < ECLIPTIC_STARS.length; i++) {
+    ECLIPTIC_STARS[i].tw = rnd() * Math.PI * 2;
+  }
+  for (let i = 0; i < 130; i++) {
+    belt.push({
+      angle: rnd() * Math.PI * 2,
+      offset: (rnd() - 0.5) * 0.08,
+      au: 2.25 + rnd() * 1.05,
+      inc: (rnd() - 0.5) * 14 * DEG2RAD,
+      size: 0.55 + rnd() * 0.75,
+      alpha: 0.08 + rnd() * 0.16
+    });
+  }
+})();
+
+let renderedBodies = [];
+let renderedStars = [];
+const deepStarScreenXY = (typeof DEEP_STARS_COUNT !== "undefined") ? new Float32Array(DEEP_STARS_COUNT * 2) : new Float32Array(0);
+function parseDeepStarMeta(idx) {
+  if (typeof DEEP_STAR_META === "undefined" || idx < 0 || idx >= DEEP_STAR_META.length) return null;
+  const parts = DEEP_STAR_META[idx].split("|");
+  const hip = parts[0] || "";
+  const constId = parts[1] || "";
+  const desig = parts[2] || "";
+  const proper = parts[3] || "";
+  const base = idx << 2;
+  const lonRad = DEEP_STARS[base];
+  const latDeg = DEEP_STARS[base + 1];
+  const mag = DEEP_STARS[base + 2];
+  const cIdx = DEEP_STARS[base + 3];
+  const lonDeg = ((lonRad * RAD2DEG) % 360 + 360) % 360;
+  const bayerStr = desig ? (constId ? desig + " " + constId : desig) : "";
+  const locProper = (typeof DEEP_STAR_I18N !== "undefined" && DEEP_STAR_I18N[hip] && DEEP_STAR_I18N[hip][state.lang])
+    ? DEEP_STAR_I18N[hip][state.lang]
+    : "";
+  const displayProper = locProper || proper;
+  const title = displayProper || bayerStr || ("HIP " + hip);
+  const alias = displayProper ? (bayerStr ? bayerStr + " · HIP " + hip : "HIP " + hip) : (bayerStr ? "HIP " + hip : "");
+  let constName = constId;
+  if (constId && typeof ALL_CONSTELLATIONS !== "undefined") {
+    const cObj = ALL_CONSTELLATIONS.find(c => c.id === constId);
+    if (cObj && cObj.names) {
+      const localName = cObj.names[state.lang] || cObj.iau || constId;
+      if (state.lang === "en" && cObj.enAlias) {
+        constName = localName + " (" + cObj.enAlias + ")";
+      } else if (state.lang !== "en" && state.lang !== "la" && cObj.iau && cObj.iau !== localName) {
+        constName = localName + " (" + cObj.iau + ")";
+      } else {
+        constName = localName;
+      }
+    }
+  }
+  const spec = (typeof DEEP_STAR_SPECTRAL !== "undefined" && DEEP_STAR_SPECTRAL[cIdx]) ? DEEP_STAR_SPECTRAL[cIdx] : "G";
+  const color = (typeof DEEP_STAR_PALETTE !== "undefined" && DEEP_STAR_PALETTE[cIdx]) ? DEEP_STAR_PALETTE[cIdx] : "#F4F6FF";
+  return { idx, hip, constId, constName, desig, proper, bayerStr, title, alias, lonRad, lonDeg, latDeg, mag, spec, color };
+}
+let renderedZodiac = [];
+let renderedSun = { x: 0, y: 0, r: 22 };
+let renderedMoon = null;
+let renderedSubMoons = [];
+
+function syncCanvasSize() {
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  if (!w || !h) return null;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+  return { w, h };
+}
+window.addEventListener("resize", syncCanvasSize);
+syncCanvasSize();
+
+const activePointers = new Map();
+function zoomAt(factor, clientX, clientY) {
+  const oldZoom = state.zoom;
+  const newZoom = Math.max(0.5, Math.min(maxZoomForMode(), oldZoom * factor));
+  const k = newZoom / oldZoom;
+  if (k === 1) return;
+  state.targetZoom = null;
+  if (state.followTarget) {
+    state.zoom = newZoom;
+    return;
+  }
+  const rect = canvas.getBoundingClientRect();
+  const mx = clientX - rect.left;
+  const my = clientY - rect.top;
+  const baseCx = rect.width * 0.5;
+  const baseCy = rect.height * 0.46;
+  const cx0 = baseCx + state.panX;
+  const cy0 = baseCy + state.panY;
+  state.panX = (mx - (mx - cx0) * k) - baseCx;
+  state.panY = (my - (my - cy0) * k) - baseCy;
+  state.zoom = newZoom;
+}
+
+let lastPinchDist = null;
+let dragStart = null;
+let movedEnough = false;
+
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("pointerdown", e => {
+  if (state.menuOpen) toggleMenu(false);
+  canvas.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePointers.size === 1) {
+    const isOrbit = e.shiftKey || e.button === 2;
+    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY, tilt: state.tiltDeg, yaw: state.yawDeg, isOrbit };
+    movedEnough = false;
+  } else {
+    lastPinchDist = null;
+  }
+});
+
+canvas.addEventListener("pointermove", e => {
+  if (!activePointers.has(e.pointerId)) return;
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (activePointers.size === 1 && dragStart) {
+    const dx = e.clientX - dragStart.x;
+    const dy = e.clientY - dragStart.y;
+    if (Math.hypot(dx, dy) > 6) {
+      movedEnough = true;
+      if (!dragStart.isOrbit && state.followTarget) {
+        state.followTarget = null;
+        state.targetZoom = null;
+        updateInspector();
+      }
+    }
+    if (dragStart.isOrbit) {
+      setCamera(dragStart.tilt + dy * 0.35, dragStart.yaw + dx * 0.45);
+    } else {
+      state.panX = dragStart.panX + dx;
+      state.panY = dragStart.panY + dy;
+    }
+  } else if (activePointers.size === 2) {
+    movedEnough = true;
+    const pts = Array.from(activePointers.values());
+    const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    if (lastPinchDist !== null) {
+      const factor = dist / lastPinchDist;
+      zoomAt(factor, (pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+    }
+    lastPinchDist = dist;
+  }
+});
+
+let lastTapTime = 0;
+let lastTapX = 0;
+let lastTapY = 0;
+canvas.addEventListener("pointerup", e => {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) lastPinchDist = null;
+  if (!movedEnough && activePointers.size === 0) {
+    const nowT = performance.now();
+    const isDbl = (nowT - lastTapTime < 340) && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 26;
+    lastTapTime = nowT; lastTapX = e.clientX; lastTapY = e.clientY;
+    handleTap(e.clientX, e.clientY, isDbl);
+  }
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const factor = Math.exp(-e.deltaY * 0.0018);
+  zoomAt(factor, e.clientX, e.clientY);
+}, { passive: false });
+
+window.addEventListener("keydown", e => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    state.playing = !state.playing;
+    syncPlayIcon();
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault();
+    stepDay(-1);
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault();
+    stepDay(1);
+  } else if (e.key === "+" || e.key === "=") {
+    state.zoom = Math.min(maxZoomForMode(), state.zoom * 1.25);
+  } else if (e.key === "-" || e.key === "_") {
+    state.zoom = Math.max(0.5, state.zoom / 1.25);
+  } else if (e.key === "Escape") {
+    toggleAbout(false);
+    toggleMenu(false);
+    state.selectedKind = null;
+    state.selectedId = null;
+    updateInspector();
+  }
+});
+
+canvas.addEventListener("pointercancel", e => {
+  activePointers.delete(e.pointerId);
+  lastPinchDist = null;
+});
+
+function idealFollowZoom(kind, id) {
+  if (state.orbitMode !== "true") return 2.2;
+  const inner = state.view === "inner";
+  if (kind === "moon" || id === "earth") return inner ? 85 : 680;
+  if (kind === "submoon") {
+    const sm = PLANET_MOONS.find(m => m.id === id);
+    if (sm && sm.parent === "mars") return inner ? 4500 : 35000;
+    if (sm && sm.parent === "pluto") return 55000;
+    return 420;
+  }
+  if (id === "jupiter") return 260;
+  if (id === "saturn") return 320;
+  if (id === "uranus" || id === "neptune") return 560;
+  if (id === "mars") return inner ? 40 : 420;
+  if (id === "pluto") return 55000;
+  return inner ? 10 : 40;
+}
+function startFollow(kind, id) {
+  state.selectedKind = kind;
+  state.selectedId = id;
+  state.followTarget = { kind, id };
+  state.followGlide = 14;
+  state.targetZoom = null;
+  updateInspector();
+}
+
+function handleTap(x, y, isDbl) {
+  // 1. Check planets, minor bodies, planetary moons, Earth's Moon, and the Sun (pick closest)
+  let closestSub = null;
+  let bestSubDist = 18;
+  for (const sm of renderedSubMoons) {
+    const d = Math.hypot(x - sm.x, y - sm.y);
+    if (d < bestSubDist) { bestSubDist = d; closestSub = sm; }
+  }
+  let closestBody = null;
+  let bestDist = 28;
+  for (const rb of renderedBodies) {
+    const d = Math.hypot(x - rb.x, y - rb.y);
+    if (d < bestDist) {
+      bestDist = d;
+      closestBody = rb;
+    }
+  }
+  const moonDist = renderedMoon ? Math.hypot(x - renderedMoon.x, y - renderedMoon.y) : Infinity;
+  if (moonDist < 18 && (!closestBody || moonDist < bestDist) && (!closestSub || moonDist < bestSubDist)) {
+    if (isDbl) startFollow("moon", "moon");
+    else { state.selectedKind = "moon"; state.selectedId = "moon"; updateInspector(); }
+    return;
+  }
+  if (closestSub && (!closestBody || bestSubDist < bestDist)) {
+    if (isDbl) startFollow("submoon", closestSub.m.id);
+    else { state.selectedKind = "submoon"; state.selectedId = closestSub.m.id; updateInspector(); }
+    return;
+  }
+  const sunDist = Math.hypot(x - renderedSun.x, y - renderedSun.y);
+  if (sunDist < Math.max(22, renderedSun.r) && (!closestBody || sunDist < bestDist)) {
+    if (isDbl) startFollow("sun", "sun");
+    else { state.selectedKind = "sun"; state.selectedId = "sun"; updateInspector(); }
+    return;
+  }
+  if (closestBody) {
+    if (isDbl) startFollow("body", closestBody.p.id);
+    else { state.selectedKind = "body"; state.selectedId = closestBody.p.id; updateInspector(); }
+    return;
+  }
+
+  // 2. Check Zodiac glyphs on the outer ring
+  if (state.showZodiac) {
+    let closestZ = null;
+    let bestZDist = 24;
+    for (const rz of renderedZodiac) {
+      const d = Math.hypot(x - rz.x, y - rz.y);
+      if (d < bestZDist) {
+        bestZDist = d;
+        closestZ = rz;
+      }
+    }
+    if (closestZ) {
+      state.selectedKind = "zodiac";
+      state.selectedId = closestZ.abbr;
+      updateInspector();
+      return;
+    }
+  }
+
+  // 3. Check real catalog stars
+  let closestStar = null;
+  let bestStarScore = 24;
+  for (const rs of renderedStars) {
+    const d = Math.hypot(x - rs.x, y - rs.y);
+    if (d < 22) {
+      const score = d + Math.max(0, rs.mag) * 1.5;
+      if (score < bestStarScore) {
+        bestStarScore = score;
+        closestStar = rs;
+      }
+    }
+  }
+  if (closestStar) {
+    state.selectedKind = "star";
+    state.selectedId = closestStar.id;
+    updateInspector();
+    return;
+  }
+
+  // 4. Check visible Hipparcos field stars (zero-GC Float32Array scan)
+  if (state.starMode === "full" && typeof DEEP_STARS_COUNT !== "undefined") {
+    let bestDeepIdx = -1;
+    let bestDeepScore = 20;
+    for (let i = 0; i < DEEP_STARS_COUNT; i++) {
+      const sx = deepStarScreenXY[i << 1];
+      if (isNaN(sx)) continue;
+      const sy = deepStarScreenXY[(i << 1) + 1];
+      const dx = x - sx, dy = y - sy;
+      if (dx > 14 || dx < -14 || dy > 14 || dy < -14) continue;
+      const d = Math.hypot(dx, dy);
+      if (d < 14) {
+        const mag = DEEP_STARS[(i << 2) + 2];
+        const score = d + Math.max(0, mag) * 0.9;
+        if (score < bestDeepScore) {
+          bestDeepScore = score;
+          bestDeepIdx = i;
+        }
+      }
+    }
+    if (bestDeepIdx >= 0) {
+      state.selectedKind = "deepstar";
+      state.selectedId = bestDeepIdx;
+      updateInspector();
+      return;
+    }
+  }
+
+  state.selectedKind = null;
+  state.selectedId = null;
+  updateInspector();
+}
+
+// UI Bindings
+const btnPlay = document.getElementById("btnPlay");
+const playIcon = document.getElementById("playIcon");
+const btnView = document.getElementById("btnView");
+const btnMenu = document.getElementById("btnMenu");
+const btnReset = document.getElementById("btnReset");
+const btnToday = document.getElementById("btnToday");
+const btnZoomIn = document.getElementById("btnZoomIn");
+const btnZoomOut = document.getElementById("btnZoomOut");
+const btnCloseInsp = document.getElementById("btnCloseInsp");
+const popover = document.getElementById("popover");
+const trueScaleHint = document.getElementById("trueScaleHint");
+const speedSlider = document.getElementById("speedSlider");
+const speedLabel = document.getElementById("speedLabel");
+const datePicker = document.getElementById("datePicker");
+const dateText = document.getElementById("dateText");
+const moonPctEl = document.getElementById("moonPct");
+const moonPhaseEl = document.getElementById("moonPhase");
+const moonLitPath = document.getElementById("moonLitPath");
+document.getElementById("btnMoonHeader").addEventListener("click", () => {
+  if (state.selectedKind === "moon") { state.selectedKind = null; state.selectedId = null; }
+  else { state.selectedKind = "moon"; state.selectedId = "moon"; }
+  updateInspector();
+});
+
+function moonPhaseSVGPath(ph) {
+  const r = 6.5;
+  if (ph < 0.015 || ph > 0.985) return "";
+  if (Math.abs(ph - 0.5) < 0.015) return "M 8 1.5 A 6.5 6.5 0 1 1 7.99 1.5 Z";
+  const rx = Math.max(0.05, Math.abs(Math.cos(ph * 2 * Math.PI)) * r).toFixed(2);
+  if (ph < 0.5) {
+    const sweep = ph < 0.25 ? 0 : 1;
+    return "M 8 1.5 A 6.5 6.5 0 0 1 8 14.5 A " + rx + " 6.5 0 0 " + sweep + " 8 1.5 Z";
+  } else {
+    const sweep = ph < 0.75 ? 0 : 1;
+    return "M 8 1.5 A 6.5 6.5 0 0 0 8 14.5 A " + rx + " 6.5 0 0 " + sweep + " 8 1.5 Z";
+  }
+}
+const modeLabel = document.getElementById("modeLabel");
+const inspector = document.getElementById("inspector");
+
+function toggleMenu(force) {
+  state.menuOpen = typeof force === "boolean" ? force : !state.menuOpen;
+  popover.classList.toggle("open", state.menuOpen);
+  btnMenu.classList.toggle("active", state.menuOpen);
+}
+btnMenu.addEventListener("click", () => toggleMenu());
+
+document.getElementById("themeBrass").addEventListener("click", () => applyTheme("brass", state.appearance));
+document.getElementById("themeFlight").addEventListener("click", () => applyTheme("flight", state.appearance));
+document.getElementById("themeAtlas").addEventListener("click", () => applyTheme("atlas", state.appearance));
+document.getElementById("themeVoid").addEventListener("click", () => applyTheme("void", state.appearance));
+document.getElementById("appDark").addEventListener("click", () => applyTheme(state.style, "dark"));
+document.getElementById("appLight").addEventListener("click", () => applyTheme(state.style, "light"));
+document.getElementById("appAuto").addEventListener("click", () => applyTheme(state.style, "auto"));
+
+if (window.matchMedia) {
+  const darkMQ = window.matchMedia("(prefers-color-scheme: dark)");
+  const syncAutoTheme = () => {
+    if (state.appearance === "auto") applyTheme(state.style, "auto");
+  };
+  if (darkMQ.addEventListener) darkMQ.addEventListener("change", syncAutoTheme);
+}
+
+function syncHeaderMode() {
+  btnView.textContent = state.view === "full" ? t("full", "Full") : t("inner", "Inner");
+  btnView.classList.toggle("inner-on", state.view === "inner");
+  const sys = state.frame === "geo"
+    ? (state.view === "full" ? t("sysGeo", "GEOCENTRIC") : t("sysInnerGeo", "INNER GEO"))
+    : (state.view === "full" ? t("sysFull", "SOLAR ORRERY") : t("sysInner", "INNER SYSTEM"));
+  const orb = state.orbitMode === "true" ? t("orbTrue", "TRUE AU") : state.orbitMode === "circular" ? t("orbCircular", "CIRCULAR") : t("orbElliptic", "ELLIPTIC");
+  modeLabel.textContent = sys + " · " + orb;
+  trueScaleHint.classList.toggle("show", state.orbitMode === "true");
+  document.getElementById("rowTrueSizes").classList.toggle("show", state.orbitMode === "true");
+  document.getElementById("swTrueSizes").classList.toggle("on", state.trueSizes);
+}
+
+function setOrbitMode(mode) {
+  state.orbitMode = mode;
+  document.getElementById("modeElliptic").classList.toggle("active", mode === "elliptic");
+  document.getElementById("modeCircular").classList.toggle("active", mode === "circular");
+  document.getElementById("modeTrue").classList.toggle("active", mode === "true");
+  state.zoom = Math.min(state.zoom, maxZoomForMode());
+  syncHeaderMode();
+}
+document.getElementById("modeElliptic").addEventListener("click", () => setOrbitMode("elliptic"));
+document.getElementById("modeCircular").addEventListener("click", () => setOrbitMode("circular"));
+document.getElementById("modeTrue").addEventListener("click", () => setOrbitMode("true"));
+setOrbitMode(state.orbitMode);
+
+function setFrame(f) {
+  state.frame = f === "geo" ? "geo" : "helio";
+  document.getElementById("frameHelio").classList.toggle("active", state.frame === "helio");
+  document.getElementById("frameGeo").classList.toggle("active", state.frame === "geo");
+  syncHeaderMode();
+}
+document.getElementById("frameHelio").addEventListener("click", () => setFrame("helio"));
+document.getElementById("frameGeo").addEventListener("click", () => setFrame("geo"));
+setFrame(state.frame);
+function setCamera(tilt, yaw) {
+  state.tiltDeg = Math.max(0, Math.min(90, Math.round(tilt)));
+  state.yawDeg = ((Math.round(yaw) % 360) + 360) % 360;
+  document.getElementById("tiltSlider").value = String(state.tiltDeg);
+  document.getElementById("tiltVal").textContent = state.tiltDeg + "°";
+  document.getElementById("yawSlider").value = String(state.yawDeg);
+  document.getElementById("yawVal").textContent = state.yawDeg + "°";
+  document.getElementById("camTop").classList.toggle("active", state.tiltDeg === 0);
+  document.getElementById("camIso").classList.toggle("active", state.tiltDeg === 45);
+  document.getElementById("camSide").classList.toggle("active", state.tiltDeg === 90);
+}
+document.getElementById("camTop").addEventListener("click", () => setCamera(0, 0));
+document.getElementById("camIso").addEventListener("click", () => setCamera(45, state.yawDeg));
+document.getElementById("camSide").addEventListener("click", () => setCamera(90, state.yawDeg));
+document.getElementById("tiltSlider").addEventListener("input", e => setCamera(Number(e.target.value), state.yawDeg));
+document.getElementById("yawSlider").addEventListener("input", e => setCamera(state.tiltDeg, Number(e.target.value)));
+setCamera(state.tiltDeg, state.yawDeg);
+
+function bindSwitch(rowId, swId, key) {
+  document.getElementById(rowId).addEventListener("click", () => {
+    state[key] = !state[key];
+    document.getElementById(swId).classList.toggle("on", state[key]);
+  });
+}
+bindSwitch("rowMinors", "swMinors", "showMinors");
+bindSwitch("rowMinorLabels", "swMinorLabels", "showMinorLabels");
+function setLabelMode(mode) {
+  state.labelMode = mode;
+  document.getElementById("lblNames").classList.toggle("active", mode === "names");
+  document.getElementById("lblSymbols").classList.toggle("active", mode === "symbols");
+  document.getElementById("lblOff").classList.toggle("active", mode === "off");
+}
+document.getElementById("lblNames").addEventListener("click", () => setLabelMode("names"));
+document.getElementById("lblSymbols").addEventListener("click", () => setLabelMode("symbols"));
+document.getElementById("lblOff").addEventListener("click", () => setLabelMode("off"));
+setLabelMode(state.labelMode);
+bindSwitch("rowOrbits", "swOrbits", "showOrbits");
+bindSwitch("rowTrails", "swTrails", "showTrails");
+bindSwitch("rowZodiac", "swZodiac", "showZodiac");
+function setConstellationMode(mode) {
+  state.constellationMode = (mode === "zodiac" || mode === "all") ? mode : "off";
+  document.getElementById("constOff").classList.toggle("active", state.constellationMode === "off");
+  document.getElementById("constZodiac").classList.toggle("active", state.constellationMode === "zodiac");
+  document.getElementById("constAll").classList.toggle("active", state.constellationMode === "all");
+}
+document.getElementById("constOff").addEventListener("click", () => setConstellationMode("off"));
+document.getElementById("constZodiac").addEventListener("click", () => setConstellationMode("zodiac"));
+document.getElementById("constAll").addEventListener("click", () => setConstellationMode("all"));
+setConstellationMode(state.constellationMode);
+
+const starMagSlider = document.getElementById("starMagSlider");
+const starMagVal = document.getElementById("starMagVal");
+let lastFullStarMag = state.starMagLimit > 2.5 ? state.starMagLimit : 5.5;
+function syncStarControlsUI() {
+  document.getElementById("starsOff").classList.toggle("active", state.starMode === "off");
+  document.getElementById("starsBright").classList.toggle("active", state.starMode === "bright");
+  document.getElementById("starsFull").classList.toggle("active", state.starMode === "full");
+  const sliderVal = state.starMode === "off" ? 0.0 : state.starMagLimit;
+  if (starMagSlider) starMagSlider.value = sliderVal.toFixed(1);
+  if (starMagVal) starMagVal.textContent = state.starMode === "off" ? t("off", "Off") : ("≤" + sliderVal.toFixed(1));
+}
+if (starMagSlider) {
+  starMagSlider.addEventListener("input", () => {
+    const v = Math.max(0.0, Math.min(6.0, Math.round(Number(starMagSlider.value) * 10) / 10));
+    if (v <= 0.05) {
+      state.starMode = "off";
+    } else if (v <= 2.5) {
+      state.starMode = "bright";
+      state.starMagLimit = v;
+    } else {
+      state.starMode = "full";
+      state.starMagLimit = v;
+      lastFullStarMag = v;
+    }
+    syncStarControlsUI();
+  });
+}
+function setStarMode(mode) {
+  state.starMode = (mode === "bright" || mode === "full") ? mode : "off";
+  if (state.starMode === "bright") {
+    state.starMagLimit = 2.5;
+  } else if (state.starMode === "full") {
+    if (state.starMagLimit <= 2.5) state.starMagLimit = lastFullStarMag;
+  }
+  syncStarControlsUI();
+}
+document.getElementById("starsOff").addEventListener("click", () => setStarMode("off"));
+document.getElementById("starsBright").addEventListener("click", () => setStarMode("bright"));
+document.getElementById("starsFull").addEventListener("click", () => setStarMode("full"));
+setStarMode(state.starMode);
+bindSwitch("rowStarLabels", "swStarLabels", "showStarLabels");
+function setPlanetShading(mode) {
+  state.planetShading = mode;
+  document.getElementById("shAuto").classList.toggle("active", mode === "auto");
+  document.getElementById("shShaded").classList.toggle("active", mode === "shaded");
+  document.getElementById("shFlat").classList.toggle("active", mode === "flat");
+}
+document.getElementById("shAuto").addEventListener("click", () => setPlanetShading("auto"));
+document.getElementById("shShaded").addEventListener("click", () => setPlanetShading("shaded"));
+document.getElementById("shFlat").addEventListener("click", () => setPlanetShading("flat"));
+setPlanetShading(state.planetShading);
+document.getElementById("swMinors").classList.toggle("on", state.showMinors);
+document.getElementById("swMinorLabels").classList.toggle("on", state.showMinorLabels);
+document.getElementById("swOrbits").classList.toggle("on", state.showOrbits);
+document.getElementById("swTrails").classList.toggle("on", state.showTrails);
+document.getElementById("swZodiac").classList.toggle("on", state.showZodiac);
+
+document.getElementById("swStarLabels").classList.toggle("on", state.showStarLabels);
+function syncSpeedLabel() {
+  speedLabel.textContent = state.daysPerSec === 0
+    ? t("paused", "Paused")
+    : (state.daysPerSec > 0 ? "+" : "") + state.daysPerSec + " " + t("dps", "d/s");
+}
+speedSlider.value = String(state.daysPerSec);
+syncSpeedLabel();
+
+function syncPlayIcon() {
+  if (state.playing) {
+    playIcon.innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/>';
+  } else {
+    playIcon.innerHTML = '<path d="M7.5 5.2v13.6c0 .9 1 1.45 1.75.95l10.2-6.8a1.15 1.15 0 0 0 0-1.9l-10.2-6.8c-.75-.5-1.75.05-1.75.95z"/>';
+  }
+}
+
+syncPlayIcon();
+btnPlay.addEventListener("click", () => {
+  state.playing = !state.playing;
+  syncPlayIcon();
+});
+
+speedSlider.addEventListener("input", () => {
+  state.daysPerSec = Number(speedSlider.value);
+  syncSpeedLabel();
+});
+
+btnView.addEventListener("click", () => {
+  state.view = state.view === "full" ? "inner" : "full";
+  state.panX = 0; state.panY = 0; state.zoom = 1.0;
+  syncHeaderMode();
+});
+
+btnReset.addEventListener("click", () => {
+  state.followTarget = null; state.targetZoom = null;
+  state.panX = 0; state.panY = 0; state.zoom = 1.0;
+  setCamera(0, 0);
+  state.selectedKind = null;
+  state.selectedId = null;
+  updateInspector();
+});
+document.getElementById("rowTrueSizes").addEventListener("click", () => {
+  state.trueSizes = !state.trueSizes;
+  syncHeaderMode();
+});
+document.getElementById("btnFollow").addEventListener("click", () => {
+  if (!state.selectedKind || !state.selectedId) return;
+  const isSame = state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId;
+  if (isSame) {
+    state.followTarget = null;
+    state.targetZoom = null;
+    updateInspector();
+  } else {
+    startFollow(state.selectedKind, state.selectedId);
+  }
+});
+
+btnCloseInsp.addEventListener("click", () => {
+  state.selectedKind = null;
+  state.selectedId = null;
+  updateInspector();
+});
+
+btnToday.addEventListener("click", () => {
+  state.simTimeMs = Date.now();
+  syncDatePicker();
+});
+
+btnZoomIn.addEventListener("click", () => { state.zoom = Math.min(maxZoomForMode(), state.zoom * 1.35); });
+btnZoomOut.addEventListener("click", () => { state.zoom = Math.max(0.5, state.zoom / 1.35); });
+
+datePicker.addEventListener("change", () => {
+  if (datePicker.value) {
+    const parsed = new Date(datePicker.value + "T12:00:00");
+    if (!isNaN(parsed.getTime())) state.simTimeMs = parsed.getTime();
+  }
+});
+
+function stepDay(delta) {
+  if (state.playing) {
+    state.playing = false;
+    syncPlayIcon();
+  }
+  state.simTimeMs += delta * 86400000;
+  syncDatePicker();
+  if (state.selectedId) updateInspector();
+}
+
+function bindDayStepper(btnId, delta) {
+  const btn = document.getElementById(btnId);
+  let holdTimer = null;
+  let repeatTimer = null;
+  const stopHold = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; }
+  };
+  btn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    stepDay(delta);
+    holdTimer = setTimeout(() => {
+      repeatTimer = setInterval(() => stepDay(delta), 75);
+    }, 340);
+  });
+  btn.addEventListener("pointerup", stopHold);
+  btn.addEventListener("pointercancel", stopHold);
+  btn.addEventListener("pointerleave", stopHold);
+}
+bindDayStepper("btnPrevDay", -1);
+bindDayStepper("btnNextDay", 1);
+
+function syncDatePicker() {
+  const d = new Date(state.simTimeMs);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  if (document.activeElement !== datePicker) {
+    datePicker.value = y + "-" + m + "-" + day;
+  }
+}
+
+function updateInspector() {
+  if (!state.selectedId) {
+    inspector.classList.remove("visible");
+    return;
+  }
+  const theme = currentTheme();
+  const badge = document.getElementById("inspBadge");
+  const aliasEl = document.getElementById("inspAlias");
+  if (aliasEl) aliasEl.textContent = "";
+  const followBtn = document.getElementById("btnFollow");
+  const canFollow = ["body", "sun", "moon", "submoon"].includes(state.selectedKind);
+  followBtn.classList.toggle("hidden", !canFollow);
+  const isFollowingThis = !!(state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId);
+  followBtn.classList.toggle("active", isFollowingThis);
+  followBtn.textContent = isFollowingThis ? t("following", "Following") : t("follow", "Follow");
+
+  if (state.selectedKind === "submoon") {
+    const sm = PLANET_MOONS.find(m => m.id === state.selectedId);
+    if (!sm) { inspector.classList.remove("visible"); return; }
+    const parentBody = [...PLANETS, ...MINOR_BODIES].find(b => b.id === sm.parent);
+    const parentName = parentBody ? tBody(parentBody.id, parentBody.name) : "";
+    const col = theme.isLight ? sm.lightColor : sm.color;
+    inspector.classList.add("visible");
+    badge.textContent = "○";
+    badge.style.color = col;
+    badge.style.borderColor = col;
+    document.getElementById("inspName").textContent = tBody(sm.id, sm.name);
+    const moonKind = parentName ? t("moonOf", "{p} Moon").replace("{p}", parentName) : tBody("moon", "Moon");
+    document.getElementById("inspKind").textContent = moonKind + (sm.retrograde ? " · " + t("retrograde", "Retrograde") : "");
+    document.getElementById("inspFact").textContent = tFact(sm.id, sm.fact);
+    document.getElementById("inspM1Lbl").textContent = t("mOrbitDist", "Orbit Dist");
+    document.getElementById("inspM1Val").textContent = Math.round(sm.aAU * 149597871).toLocaleString() + " " + t("uKm", "km");
+    document.getElementById("inspM2Lbl").textContent = t("mPeriod", "Period");
+    document.getElementById("inspM2Val").textContent = sm.periodDays < 2 ? (sm.periodDays * 24).toFixed(1) + " " + t("uHr", "hr") : sm.periodDays.toFixed(2) + " " + t("uD", "d");
+    document.getElementById("inspM3Lbl").textContent = t("mRadius", "Radius");
+    document.getElementById("inspM3Val").textContent = Math.round(sm.physRadiusAU * 149597871).toLocaleString() + " " + t("uKm", "km");
+    return;
+  }
+
+  if (state.selectedKind === "moon") {
+    const m = moonPhase(state.simTimeMs);
+    const ageDays = (m.ph * 29.530588).toFixed(1);
+    const elongDeg = Math.round(m.ph * 360);
+    inspector.classList.add("visible");
+    badge.textContent = "☽︎";
+    badge.style.color = theme.accent;
+    badge.style.borderColor = theme.accent;
+    document.getElementById("inspName").textContent = tBody("moon", "Moon");
+    document.getElementById("inspKind").textContent = t("natSat", "Natural Satellite");
+    document.getElementById("inspFact").textContent = tPhase(m.phaseIdx, m.name) + " · " + tFact("moon", "Tidally locked to Earth (29.53d synodic cycle).");
+    document.getElementById("inspM1Lbl").textContent = t("mIllum", "Illum");
+    document.getElementById("inspM1Val").textContent = m.illumPct.toFixed(1) + "%";
+    document.getElementById("inspM2Lbl").textContent = t("mLunarAge", "Lunar Age");
+    document.getElementById("inspM2Val").textContent = ageDays + " " + t("uD", "d");
+    document.getElementById("inspM3Lbl").textContent = t("mElong", "Elongation");
+    document.getElementById("inspM3Val").textContent = elongDeg + "°";
+    return;
+  }
+
+  if (state.selectedKind === "sun") {
+    const earthSt = bodyPos(PLANETS[2], state.simTimeMs);
+    const geoLon = normDeg(earthSt.lonDeg + 180);
+    const z = constellationForLon(geoLon);
+    inspector.classList.add("visible");
+    badge.textContent = "☉︎";
+    badge.style.color = theme.sunMid;
+    badge.style.borderColor = theme.sunMid;
+    document.getElementById("inspName").textContent = tBody("sun", "Sun");
+    document.getElementById("inspKind").textContent = t("g2vStar", "G2V Star");
+    document.getElementById("inspFact").textContent = tFact("sun", "Center of the Solar System; 99.86% of its total mass.");
+    document.getElementById("inspM1Lbl").textContent = t("mEarthDist", "Earth Dist");
+    document.getElementById("inspM1Val").textContent = earthSt.r.toFixed(3) + " " + t("uAU", "AU");
+    document.getElementById("inspM2Lbl").textContent = t("mGeoLon", "Geo. Lon");
+    document.getElementById("inspM2Val").textContent = geoLon.toFixed(1) + "°";
+    document.getElementById("inspM3Lbl").textContent = t("mIauSky", "IAU Sky");
+    document.getElementById("inspM3Val").textContent = z.glyph + " " + z.abbr;
+    return;
+  }
+
+  if (state.selectedKind === "zodiac") {
+    const zIdx = ZODIAC_RING.findIndex(z => z.abbr === state.selectedId);
+    if (zIdx < 0) { inspector.classList.remove("visible"); return; }
+    const z = ZODIAC_RING[zIdx];
+    const nextZ = ZODIAC_RING[(zIdx + 1) % ZODIAC_RING.length];
+    const spanDeg = normDeg(nextZ.start - z.start);
+    const hosted = renderedBodies
+      .filter(rb => constellationForLon(rb.lonDeg).abbr === z.abbr)
+      .map(rb => tBody(rb.p.id, rb.p.name));
+    inspector.classList.add("visible");
+    badge.textContent = z.glyph;
+    badge.style.color = theme.accent;
+    badge.style.borderColor = theme.accent;
+    document.getElementById("inspName").textContent = tZodiac(z.abbr, z.name);
+    document.getElementById("inspKind").textContent = t("iauZodiac", "IAU Zodiac");
+    document.getElementById("inspFact").textContent = hosted.length
+      ? t("zodiacHost", "Currently hosting: {list}.").replace("{list}", hosted.join(", "))
+      : t("zodiacEmpty", "No tracked bodies currently in this ecliptic sector.");
+    document.getElementById("inspM1Lbl").textContent = t("mSpan", "Span");
+    document.getElementById("inspM1Val").textContent = Math.round(z.start) + "°–" + Math.round(nextZ.start) + "°";
+    document.getElementById("inspM2Lbl").textContent = t("mArc", "Arc");
+    document.getElementById("inspM2Val").textContent = spanDeg.toFixed(1) + "°";
+    document.getElementById("inspM3Lbl").textContent = t("mIau", "IAU");
+    document.getElementById("inspM3Val").textContent = z.abbr;
+    return;
+  }
+
+  if (state.selectedKind === "star") {
+    const st = renderedStars.find(s => s.id === state.selectedId);
+    if (!st) { inspector.classList.remove("visible"); return; }
+    inspector.classList.add("visible");
+    badge.textContent = "★︎";
+    badge.style.color = theme.isLight ? theme.accent : st.color;
+    badge.style.borderColor = theme.isLight ? theme.accent : st.color;
+    const starAlias = tStarAlias(st.name);
+    document.getElementById("inspName").textContent = tStar(st.name, st.bayer);
+    if (aliasEl) aliasEl.textContent = starAlias || "";
+    document.getElementById("inspKind").textContent = (st.bayer ? st.bayer + " · " : "") + t("catStar", "Catalog Star");
+    document.getElementById("inspFact").textContent = tStarInfo(st);
+    document.getElementById("inspM1Lbl").textContent = t("mMagV", "Mag V");
+    document.getElementById("inspM1Val").textContent = (st.mag >= 0 ? "+" : "") + st.mag.toFixed(2);
+    document.getElementById("inspM2Lbl").textContent = t("mEclLon", "Ecl. Lon");
+    document.getElementById("inspM2Val").textContent = st.lonDeg.toFixed(1) + "°";
+    const z = constellationForLon(st.lonDeg);
+    document.getElementById("inspM3Lbl").textContent = t("mEclZone", "Ecl. Zone");
+    document.getElementById("inspM3Val").textContent = z.glyph + " " + z.abbr;
+    return;
+  }
+
+  if (state.selectedKind === "deepstar") {
+    const ds = parseDeepStarMeta(state.selectedId);
+    if (!ds) { inspector.classList.remove("visible"); return; }
+    inspector.classList.add("visible");
+    badge.textContent = "★︎";
+    badge.style.color = theme.isLight ? theme.accent : ds.color;
+    badge.style.borderColor = theme.isLight ? theme.accent : ds.color;
+    document.getElementById("inspName").textContent = ds.title;
+    if (aliasEl) aliasEl.textContent = ds.alias;
+    document.getElementById("inspKind").textContent = t("catStar", "Catalog Star");
+    const factParts = [ds.spec];
+    if (ds.constName) factParts.push(ds.constName);
+    if (ds.hip) factParts.push("HIP " + ds.hip);
+    document.getElementById("inspFact").textContent = factParts.join(" · ");
+    document.getElementById("inspM1Lbl").textContent = t("mMagV", "Mag V");
+    document.getElementById("inspM1Val").textContent = (ds.mag >= 0 ? "+" : "") + ds.mag.toFixed(2);
+    document.getElementById("inspM2Lbl").textContent = t("mEclLon", "Ecl. Lon");
+    document.getElementById("inspM2Val").textContent = ds.lonDeg.toFixed(1) + "°";
+    const z = constellationForLon(ds.lonDeg);
+    document.getElementById("inspM3Lbl").textContent = ds.constId ? t("mIau", "IAU") : t("mEclZone", "Ecl. Zone");
+    document.getElementById("inspM3Val").textContent = ds.constId ? ds.constId.toUpperCase() : (z.glyph + " " + z.abbr);
+    return;
+  }
+
+  const found = renderedBodies.find(r => r.p.id === state.selectedId);
+  if (!found) {
+    inspector.classList.remove("visible");
+    return;
+  }
+  inspector.classList.add("visible");
+  const col = theme.isLight ? found.p.lightColor : found.p.color;
+  badge.textContent = found.p.symbol;
+  badge.style.color = theme.isLight ? col : found.p.glow;
+  badge.style.borderColor = col;
+  document.getElementById("inspName").textContent = tBody(found.p.id, found.p.name);
+  const kindLbl = found.p.kind === "minor"
+    ? (found.p.id === "pluto" || found.p.id === "ceres" ? t("dwarf", "Dwarf Planet") : t("asteroid", "Asteroid"))
+    : t("planet", "Planet");
+  document.getElementById("inspKind").textContent = kindLbl;
+  document.getElementById("inspFact").textContent = tFact(found.p.id, found.p.fact);
+  document.getElementById("inspM1Lbl").textContent = t("mSunDist", "Sun Dist");
+  document.getElementById("inspM1Val").textContent = found.r.toFixed(2) + " " + t("uAU", "AU");
+  document.getElementById("inspM2Lbl").textContent = t("mEclLon", "Ecl. Lon");
+  document.getElementById("inspM2Val").textContent = found.lonDeg.toFixed(1) + "°";
+  const z = constellationForLon(found.lonDeg);
+  document.getElementById("inspM3Lbl").textContent = t("mIauSky", "IAU Sky");
+  document.getElementById("inspM3Val").textContent = z.glyph + " " + z.abbr;
+}
+
+function strokeAdaptiveSegment(evalPt, t0, t1, p0, p1, viewW, viewH, stateObj, maxDepth) {
+  const minX = p0.x < p1.x ? p0.x : p1.x;
+  const maxX = p0.x > p1.x ? p0.x : p1.x;
+  const minY = p0.y < p1.y ? p0.y : p1.y;
+  const maxY = p0.y > p1.y ? p0.y : p1.y;
+  const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const pad = 0.14 * segLen + 36;
+  if (maxX + pad < 0 || minX - pad > viewW || maxY + pad < 0 || minY - pad > viewH) {
+    stateObj.drawing = false;
+    return;
+  }
+  if (maxDepth > 0 && segLen > 1.5) {
+    const tm = (t0 + t1) * 0.5;
+    const pm = evalPt(tm);
+    const dev = Math.hypot(pm.x - (p0.x + p1.x) * 0.5, pm.y - (p0.y + p1.y) * 0.5);
+    if (dev > 0.22) {
+      strokeAdaptiveSegment(evalPt, t0, tm, p0, pm, viewW, viewH, stateObj, maxDepth - 1);
+      strokeAdaptiveSegment(evalPt, tm, t1, pm, p1, viewW, viewH, stateObj, maxDepth - 1);
+      return;
+    }
+  }
+  if (!stateObj.drawing) {
+    ctx.moveTo(p0.x, p0.y);
+    stateObj.drawing = true;
+  }
+  ctx.lineTo(p1.x, p1.y);
+}
+
+function strokeBodyOrbit(cx, cy, ox3, oy3, oz3, aAU, aPx, e, wBarRad, radiusFn, bodyId, viewW, viewH) {
+  const baseSteps = 64;
+  const k = Math.sqrt(1 - e * e);
+  const isCirc = state.orbitMode === "circular";
+  function evalPt(E) {
+    let lon, rPx;
+    if (isCirc) {
+      lon = E;
+      rPx = aPx;
+    } else {
+      const cosE = Math.cos(E), sinE = Math.sin(E);
+      const rAU = aAU * (1 - e * cosE);
+      lon = wBarRad + Math.atan2(k * sinE, cosE - e);
+      rPx = radiusFn(rAU);
+    }
+    const u = bodyUnit3D(lon, bodyId);
+    const prj = project3D(ox3 + u.ux * rPx, oy3 + u.uy * rPx, oz3 + u.uz * rPx);
+    return { x: cx + prj.sx, y: cy + prj.sy };
+  }
+  ctx.beginPath();
+  const st = { drawing: false };
+  let prevE = 0;
+  let prevPt = evalPt(0);
+  for (let i = 1; i <= baseSteps; i++) {
+    const E = (i / baseSteps) * Math.PI * 2;
+    const pt = evalPt(E);
+    strokeAdaptiveSegment(evalPt, prevE, E, prevPt, pt, viewW, viewH, st, 12);
+    prevE = E;
+    prevPt = pt;
+  }
+  ctx.stroke();
+}
+
+applyTheme(state.style, state.appearance);
+syncHeaderMode();
+
+let lastFrame = performance.now();
+let lastHudSync = 0;
+
+function render(now) {
+  const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  lastFrame = now;
+
+  if (state.playing && state.daysPerSec !== 0) {
+    state.simTimeMs += state.daysPerSec * 86400000 * dt;
+  }
+
+  const dims = syncCanvasSize();
+  if (!dims) {
+    requestAnimationFrame(render);
+    return;
+  }
+  const { w, h } = dims;
+  const theme = currentTheme();
+  if (state.followTarget) {
+    if (state.targetZoom !== null) {
+      const dz = state.targetZoom - state.zoom;
+      if (Math.abs(dz) < Math.max(0.05, state.targetZoom * 0.015)) {
+        state.zoom = state.targetZoom;
+        state.targetZoom = null;
+      } else {
+        state.zoom += dz * 0.16;
+      }
+    }
+    const fMaxR = Math.min(w, h * 0.66) * 0.42 * state.zoom;
+    const fPList = state.view === "inner" ? PLANETS.slice(0, 4) : PLANETS;
+    const fIsGeo = state.frame === "geo";
+    const fStartR = fMaxR * (state.view === "inner" ? 0.25 : 0.16);
+    const fStepR = (fMaxR - fStartR) / (fPList.length - 1);
+    const fMaxAU = state.view === "inner"
+      ? (fIsGeo ? 2.65 : 1.68)
+      : (state.showMinors ? (fIsGeo ? 42.0 : 41.0) : (fIsGeo ? 31.8 : 30.8));
+    const fPxPerAU = fMaxR / fMaxAU;
+    const fGeoScale = (fIsGeo && state.orbitMode !== "true" && state.view === "inner") ? 0.62 : (fIsGeo && state.orbitMode !== "true" ? 0.76 : 1.0);
+    const fAnchors = fPList.map((p, i) => ({ lnA: Math.log(p.a), px: (fStartR + i * fStepR) * fGeoScale }));
+    const fMapR = rAU => {
+      if (state.orbitMode === "true") return rAU * fPxPerAU;
+      const lnR = Math.log(Math.max(rAU, 1e-6));
+      const last = fAnchors.length - 1;
+      if (lnR <= fAnchors[0].lnA) {
+        const s = (fAnchors[1].px - fAnchors[0].px) / (fAnchors[1].lnA - fAnchors[0].lnA);
+        return Math.max(2, fAnchors[0].px + (lnR - fAnchors[0].lnA) * s);
+      }
+      if (lnR >= fAnchors[last].lnA) {
+        const s = (fAnchors[last].px - fAnchors[last - 1].px) / (fAnchors[last].lnA - fAnchors[last - 1].lnA);
+        return fAnchors[last].px + (lnR - fAnchors[last].lnA) * s * (fPList.length > 4 ? 0.45 : 1.0);
+      }
+      for (let i = 0; i < last; i++) {
+        if (lnR <= fAnchors[i + 1].lnA) {
+          const t = (lnR - fAnchors[i].lnA) / (fAnchors[i + 1].lnA - fAnchors[i].lnA);
+          return fAnchors[i].px + t * (fAnchors[i + 1].px - fAnchors[i].px);
+        }
+      }
+      return fAnchors[last].px;
+    };
+    const fVec = b => {
+      const st = bodyPos(b, state.simTimeMs);
+      const r = state.orbitMode === "circular" ? fMapR(st.a) : fMapR(st.r);
+      const u = bodyUnit3D(st.lonRad, b.id);
+      return { ...st, x3: u.ux * r, y3: u.uy * r, z3: u.uz * r };
+    };
+    const fEarth = fIsGeo ? fVec(PLANETS[2]) : null;
+    const fSunOffX = fIsGeo ? -fEarth.x3 : 0;
+    const fSunOffY = fIsGeo ? -fEarth.y3 : 0;
+    const fSunOffZ = fIsGeo ? -fEarth.z3 : 0;
+    let tx = 0, ty = 0, foundT = false;
+    const ft = state.followTarget;
+    if (ft.kind === "sun") {
+      const prj = project3D(fSunOffX, fSunOffY, fSunOffZ);
+      tx = prj.sx; ty = prj.sy; foundT = true;
+    } else if (ft.kind === "body") {
+      const b = [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === ft.id);
+      if (b) {
+        const v = fVec(b);
+        const prj = project3D(fSunOffX + v.x3, fSunOffY + v.y3, fSunOffZ + v.z3);
+        tx = prj.sx; ty = prj.sy; foundT = true;
+      }
+    } else if (ft.kind === "moon") {
+      const ev = fVec(PLANETS[2]);
+      const m = moonPhase(state.simTimeMs);
+      let mx3, my3, mz3;
+      if (state.orbitMode === "true") {
+        const em = earthMoonOffsetAU(ev.lonRad, m.angleRad, state.simTimeMs);
+        mx3 = fSunOffX + ev.x3 + em.xAU * fPxPerAU;
+        my3 = fSunOffY + ev.y3 + em.yAU * fPxPerAU;
+        mz3 = fSunOffZ + ev.z3 + em.zAU * fPxPerAU;
+      } else {
+        const fZoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
+        const ePr = PLANETS[2].radiusPx[state.view] * 0.82 * fZoomScale;
+        const mOrb = ePr + (state.view === "inner" ? 10 : 5.5);
+        const mRad = ev.lonRad + Math.PI + m.angleRad;
+        mx3 = fSunOffX + ev.x3 + Math.cos(mRad) * mOrb;
+        my3 = fSunOffY + ev.y3 + Math.sin(mRad) * mOrb;
+        mz3 = fSunOffZ + ev.z3;
+      }
+      const prj = project3D(mx3, my3, mz3);
+      tx = prj.sx; ty = prj.sy; foundT = true;
+    } else if (ft.kind === "submoon" && state.orbitMode === "true") {
+      const sm = PLANET_MOONS.find(x => x.id === ft.id);
+      const pb = sm ? [...fPList, ...(state.showMinors && state.view === "full" ? MINOR_BODIES : [])].find(x => x.id === sm.parent) : null;
+      if (sm && pb) {
+        const pv = fVec(pb);
+        const off = subMoonOffsetAU(sm, state.simTimeMs);
+        const prj = project3D(fSunOffX + pv.x3 + off.xAU * fPxPerAU, fSunOffY + pv.y3 + off.yAU * fPxPerAU, fSunOffZ + pv.z3 + off.zAU * fPxPerAU);
+        tx = prj.sx; ty = prj.sy; foundT = true;
+      }
+    }
+    if (foundT) {
+      const goalX = -tx, goalY = -ty;
+      if (state.followGlide > 0) {
+        state.panX += (goalX - state.panX) * 0.24;
+        state.panY += (goalY - state.panY) * 0.24;
+        state.followGlide--;
+      } else {
+        state.panX = goalX;
+        state.panY = goalY;
+      }
+    } else {
+      state.followTarget = null;
+      state.targetZoom = null;
+    }
+  }
+
+  const cx = w * 0.5 + state.panX;
+  const cy = h * 0.46 + state.panY;
+  const maxR = Math.min(w, h * 0.66) * 0.42 * state.zoom;
+  const compR = maxR + 15;
+
+  // Theme sky backdrop
+  const skyGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(w, h) * 0.85);
+  skyGrad.addColorStop(0, theme.skyGrad[0]);
+  skyGrad.addColorStop(0.45, theme.skyGrad[1]);
+  skyGrad.addColorStop(1, theme.skyGrad[2]);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  const is3D = state.tiltDeg !== 0 || state.yawDeg !== 0;
+  function skyPoint(lonRad, latDeg) {
+    if (!is3D) {
+      const dist = ((latDeg + 90) / 90) * compR;
+      return { x: cx + Math.cos(lonRad) * dist, y: cy - Math.sin(lonRad) * dist, depthFade: 1 };
+    }
+    const lat = latDeg * DEG2RAD;
+    const skyR = Math.max(w, h) * 0.68;
+    const prj = project3D(Math.cos(lat) * Math.cos(lonRad) * skyR, Math.cos(lat) * Math.sin(lonRad) * skyR, Math.sin(lat) * skyR);
+    const depthFade = prj.depth >= 0 ? 1.0 : Math.max(0.22, 1 + (prj.depth / skyR) * 0.78);
+    return { x: cx + prj.sx, y: cy + prj.sy, depthFade };
+  }
+
+  // Real J2000 catalog stars (tappable, softly dimmed)
+  renderedStars = [];
+  // Deep Hipparcos mag <= 6.0 field stars (fast typed-array loop; zero-GC hit cache)
+  if (state.starMode === "full" && typeof DEEP_STARS !== "undefined") {
+    const skyR = Math.max(w, h) * 0.68;
+    const yaw = state.yawDeg * DEG2RAD;
+    const tilt = state.tiltDeg * DEG2RAD;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+    const isLight = theme.isLight;
+    const lightInk = "#2A241E";
+    const magCut = state.starMagLimit;
+    const selDeepIdx = state.selectedKind === "deepstar" ? state.selectedId : -1;
+    let selDeepX = NaN, selDeepY = NaN;
+    let lastCol = "";
+    for (let i = 0, j = 0, k = 0; i < DEEP_STARS_COUNT; i++, j += 4, k += 3) {
+      const mag = DEEP_STARS[j + 2];
+      if (mag > magCut && i !== selDeepIdx) {
+        deepStarScreenXY[i << 1] = NaN;
+        continue;
+      }
+      let sx, sy, depthFade;
+      if (!is3D) {
+        const dist = ((DEEP_STARS[j + 1] + 90) / 90) * compR;
+        const lon = DEEP_STARS[j];
+        sx = cx + Math.cos(lon) * dist;
+        sy = cy - Math.sin(lon) * dist;
+        depthFade = 1;
+      } else {
+        const vx = DEEP_STARS_VEC[k] * skyR;
+        const vy = DEEP_STARS_VEC[k + 1] * skyR;
+        const vz = DEEP_STARS_VEC[k + 2] * skyR;
+        const rx = vx * cosY + vy * sinY;
+        const ry = -vx * sinY + vy * cosY;
+        sx = cx + rx;
+        sy = cy - (ry * cosT + vz * sinT);
+        const depth = -ry * sinT + vz * cosT;
+        depthFade = depth >= 0 ? 1.0 : Math.max(0.18, 1 + (depth / skyR) * 0.82);
+      }
+      if (sx < -4 || sx > w + 4 || sy < -4 || sy > h + 4) {
+        deepStarScreenXY[i << 1] = NaN;
+        continue;
+      }
+      deepStarScreenXY[i << 1] = sx;
+      deepStarScreenXY[(i << 1) + 1] = sy;
+      if (i === selDeepIdx) { selDeepX = sx; selDeepY = sy; }
+      const col = isLight ? lightInk : DEEP_STAR_PALETTE[DEEP_STARS[j + 3]];
+      if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
+      const baseA = isLight
+        ? Math.max(0.06, Math.min(0.34, 0.44 - mag * 0.065))
+        : Math.max(0.08, Math.min(0.48, 0.58 - mag * 0.078));
+      ctx.globalAlpha = (i === selDeepIdx ? 1.0 : baseA * depthFade);
+      const sz = i === selDeepIdx ? 2.4 : (mag < 3.2 ? 1.7 : mag < 4.5 ? 1.3 : 1.0);
+      ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+    }
+    // Highlight & label ONLY the currently selected field star (never flood sky with faint labels)
+    if (!isNaN(selDeepX)) {
+      const ds = parseDeepStarMeta(selDeepIdx);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(selDeepX, selDeepY, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      if (ds) {
+        ctx.globalAlpha = 0.95;
+        ctx.font = theme.style === "atlas"
+          ? 'italic 10px "Baskerville", Georgia, serif'
+          : theme.style === "flight"
+            ? '500 9px "SF Mono", "Menlo", monospace'
+            : "500 9.5px -apple-system, sans-serif";
+        ctx.fillStyle = theme.accent;
+        ctx.fillText(ds.title, selDeepX + 11, selDeepY + 3);
+      }
+    }
+    ctx.globalAlpha = 1;
+  } else if (deepStarScreenXY.length) {
+    deepStarScreenXY.fill(NaN);
+  }
+
+  if (state.starMode !== "off") for (const s of ECLIPTIC_STARS) {
+    if (state.starMode === "bright" && state.starMagLimit < 2.49 && s.mag > state.starMagLimit && !(state.selectedKind === "star" && state.selectedId === s.id)) continue;
+    const sp = skyPoint(s.lonRad, s.latDeg);
+    const sx = sp.x, sy = sp.y;
+    if (sx < -20 || sx > w + 20 || sy < -20 || sy > h + 20) continue;
+
+    const isSelected = state.selectedKind === "star" && state.selectedId === s.id;
+    const twinkle = theme.isLight ? 1.0 : (0.86 + 0.14 * Math.sin(now * 0.0011 + s.tw));
+    const sr = Math.max(0.55, 1.75 - s.mag * 0.30);
+    const alpha = (isSelected ? 1.0 : Math.max(0.14, Math.min(0.52, 0.48 - s.mag * 0.08))) * twinkle * (isSelected ? 1.0 : sp.depthFade);
+    const starCol = theme.isLight ? "#2A241E" : s.color;
+
+    if (isSelected) {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr + 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (!theme.isLight && s.mag < 0.8) {
+      const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 3.0);
+      sg.addColorStop(0, starCol);
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr * 3.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = starCol;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+
+    if ((state.showStarLabels && state.labelMode !== "off" && s.mag <= (state.zoom >= 1.8 ? 1.8 : 1.0)) || isSelected) {
+      ctx.globalAlpha = isSelected ? 0.95 : 0.42;
+      const atlasCjkFace = state.lang === "zh"
+        ? '"Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU", "SimSun", serif'
+        : state.lang === "ja"
+          ? '"Hiragino Mincho ProN", "YuMincho", "Noto Serif CJK JP", serif'
+          : state.lang === "ko"
+            ? '"AppleMyungjo", "Batang", "Noto Serif CJK KR", serif'
+            : '"Baskerville", Georgia, serif';
+      const atlasStarFont = state.lang === "el"
+        ? 'italic 10px "Palatino", "Palatino Linotype", "Times New Roman", serif'
+        : isNoItalicLang()
+          ? ('10px ' + atlasCjkFace)
+          : 'italic 10px "Baskerville", Georgia, serif';
+      ctx.font = (theme.style === "atlas" ? atlasStarFont : theme.style === "flight" ? (state.lang === "el" ? '500 9px "Menlo", "DejaVu Sans Mono", monospace' : '500 9px "SF Mono", "Menlo", monospace') : (state.lang === "el" ? '500 9.5px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : "500 9.5px -apple-system, sans-serif"));
+      ctx.fillStyle = isSelected ? theme.accent : starCol;
+      const starLbl = (state.labelMode === "symbols" && s.bayer) ? s.bayer : tStar(s.name, s.bayer);
+      ctx.fillText(starLbl, sx + sr + 5, sy + 3);
+    }
+
+    renderedStars.push({ ...s, x: sx, y: sy });
+  }
+  ctx.globalAlpha = 1;
+
+  function eclPt(rad, r) {
+    const p = project3D(Math.cos(rad) * r, Math.sin(rad) * r, 0);
+    return { x: cx + p.sx, y: cy + p.sy };
+  }
+  function strokeEclRing(r) {
+    ctx.beginPath();
+    const steps = 96;
+    for (let k = 0; k <= steps; k++) {
+      const pt = eclPt((k / steps) * Math.PI * 2, r);
+      if (k === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+  }
+
+  // Faint ecliptic axes & outer compass dial
+  ctx.strokeStyle = theme.compass;
+  ctx.globalAlpha = theme.style === "flight" ? 0.09 : 0.06;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  const axW = eclPt(Math.PI, compR), axE = eclPt(0, compR);
+  const axS = eclPt(-Math.PI / 2, compR), axN = eclPt(Math.PI / 2, compR);
+  ctx.moveTo(axW.x, axW.y); ctx.lineTo(axE.x, axE.y);
+  ctx.moveTo(axS.x, axS.y); ctx.lineTo(axN.x, axN.y);
+  ctx.stroke();
+
+  ctx.globalAlpha = 0.24;
+  strokeEclRing(compR);
+
+  if (theme.doubleRing) {
+    ctx.globalAlpha = 0.14;
+    ctx.lineWidth = 0.8;
+    strokeEclRing(compR + 4);
+  }
+
+  for (let deg = 0; deg < 360; deg += 15) {
+    const rad = deg * DEG2RAD;
+    const isCard = deg % 90 === 0;
+    const isMajor = deg % 30 === 0;
+    const tickLen = isCard ? 7 : isMajor ? 4 : 2;
+    ctx.globalAlpha = isCard ? 0.44 : isMajor ? 0.22 : 0.11;
+    ctx.lineWidth = isCard ? 1.2 : 0.85;
+    const p0 = eclPt(rad, compR - tickLen), p1 = eclPt(rad, compR);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Non-emoji Unicode astronomical zodiac glyphs along real IAU boundaries (tappable)
+  renderedZodiac = [];
+  const zodiacFade = state.tiltDeg <= 72 ? 1.0 : Math.max(0, 1 - (state.tiltDeg - 72) / 16);
+  if (state.showZodiac && zodiacFade > 0.02) {
+    ctx.font = '13px "Apple Symbols", "STIXGeneral", "Times New Roman", serif';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let zi = 0; zi < ZODIAC_RING.length; zi++) {
+      const z = ZODIAC_RING[zi];
+      const nextZ = ZODIAC_RING[(zi + 1) % ZODIAC_RING.length];
+      const isSelZ = state.selectedKind === "zodiac" && state.selectedId === z.abbr;
+
+      if (isSelZ) {
+        const spanDeg = normDeg(nextZ.start - z.start);
+        const arcSteps = 24;
+        ctx.fillStyle = theme.accent;
+        ctx.globalAlpha = (theme.isLight ? 0.08 : 0.07) * zodiacFade;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let k = 0; k <= arcSteps; k++) {
+          const pt = eclPt((z.start + (k / arcSteps) * spanDeg) * DEG2RAD, compR);
+          ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = theme.accent;
+        ctx.globalAlpha = 0.32 * zodiacFade;
+        ctx.lineWidth = 1;
+        const rA = eclPt(z.start * DEG2RAD, compR), rB = eclPt(nextZ.start * DEG2RAD, compR);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy); ctx.lineTo(rA.x, rA.y);
+        ctx.moveTo(cx, cy); ctx.lineTo(rB.x, rB.y);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.88 * zodiacFade;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let k = 0; k <= arcSteps; k++) {
+          const pt = eclPt((z.start + (k / arcSteps) * spanDeg) * DEG2RAD, compR);
+          if (k === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.stroke();
+      }
+
+      const bRad = z.start * DEG2RAD;
+      ctx.strokeStyle = isSelZ ? theme.accent : theme.compass;
+      ctx.globalAlpha = (isSelZ ? 0.85 : 0.24) * zodiacFade;
+      ctx.lineWidth = 1;
+      const bp0 = eclPt(bRad, compR), bp1 = eclPt(bRad, compR + 7);
+      ctx.beginPath();
+      ctx.moveTo(bp0.x, bp0.y);
+      ctx.lineTo(bp1.x, bp1.y);
+      ctx.stroke();
+
+      const mRad = z.mid * DEG2RAD;
+      const labelR = compR + (theme.doubleRing ? 18 : 16);
+      const zp = eclPt(mRad, labelR);
+      const zx = zp.x, zy = zp.y;
+
+      if (isSelZ) {
+        ctx.strokeStyle = theme.accent;
+        ctx.globalAlpha = 0.78 * zodiacFade;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(zx, zy, 11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = isSelZ ? theme.accent : theme.zodiac;
+      ctx.globalAlpha = (isSelZ ? 1.0 : 0.65) * zodiacFade;
+      ctx.fillText(z.glyph, zx, zy);
+      renderedZodiac.push({ ...z, x: zx, y: zy });
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  }
+  // IAU Constellation stick-figures: Off | Zodiac (12) | All Sky (88)
+  if (state.constellationMode === "all" && typeof ALL_CONSTELLATIONS !== "undefined") {
+    const atlasCjkFace = state.lang === "zh"
+      ? '"Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU", "SimSun", serif'
+      : state.lang === "ja"
+        ? '"Hiragino Mincho ProN", "YuMincho", "Noto Serif CJK JP", serif'
+        : state.lang === "ko"
+          ? '"AppleMyungjo", "Batang", "Noto Serif CJK KR", serif'
+          : '"Baskerville", Georgia, serif';
+    const constFont = theme.style === "atlas"
+      ? (isNoItalicLang() ? ('9.5px ' + atlasCjkFace) : 'italic 9.5px "Baskerville", Georgia, serif')
+      : theme.style === "flight"
+        ? '500 8.5px "SF Mono", "Menlo", monospace'
+        : '500 9px -apple-system, sans-serif';
+    for (const c of ALL_CONSTELLATIONS) {
+      const isSelZ = c.z && state.selectedKind === "zodiac" && state.selectedId === c.id.toUpperCase();
+      ctx.strokeStyle = isSelZ ? theme.accent : theme.zodiac;
+      ctx.lineWidth = isSelZ ? 1.15 : (c.z ? 0.8 : 0.65);
+      for (const poly of c.lines) {
+        const pts = poly.map(p => skyPoint(p[0], p[1]));
+        let avgFade = 0;
+        let onScreen = false;
+        for (const pt of pts) {
+          avgFade += pt.depthFade;
+          if (pt.x >= -40 && pt.x <= w + 40 && pt.y >= -40 && pt.y <= h + 40) onScreen = true;
+        }
+        if (!onScreen) continue;
+        avgFade /= pts.length;
+        ctx.globalAlpha = (isSelZ ? 0.65 : (c.z ? 0.23 : 0.14)) * (isSelZ ? 1 : avgFade);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+      // Subtle localized labels for non-zodiac constellations (zodiac has its own ring glyphs)
+      if (!c.z && state.labelMode !== "off") {
+        const lp = skyPoint(c.lbl[0], c.lbl[1]);
+        if (lp.x > 16 && lp.x < w - 16 && lp.y > 40 && lp.y < h - 70) {
+          ctx.globalAlpha = (theme.isLight ? 0.36 : 0.28) * lp.depthFade;
+          ctx.font = constFont;
+          ctx.fillStyle = theme.zodiac;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const cname = (c.names && (c.names[state.lang] || c.names.en)) || c.id;
+          ctx.fillText(state.labelMode === "symbols" ? c.id.toUpperCase() : cname, lp.x, lp.y);
+        }
+      }
+    }
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  } else {
+    // 12 IAU Zodiac constellation stick-figures (when Zodiac mode ON, or highlighted for tapped zodiac)
+    for (const z of ZODIAC_RING) {
+      const isSelZ = state.selectedKind === "zodiac" && state.selectedId === z.abbr;
+      if (state.constellationMode !== "zodiac" && !isSelZ) continue;
+      const pat = ZODIAC_PATTERNS[z.abbr];
+      if (!pat) continue;
+      const pts = pat.stars.map(st => skyPoint(st.lonRad, st.latDeg));
+      ctx.strokeStyle = isSelZ ? theme.accent : theme.zodiac;
+      ctx.globalAlpha = isSelZ ? 0.62 : 0.19;
+      ctx.lineWidth = isSelZ ? 1.15 : 0.75;
+      ctx.beginPath();
+      for (const [i, j] of pat.edges) {
+        ctx.moveTo(pts[i].x, pts[i].y);
+        ctx.lineTo(pts[j].x, pts[j].y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = isSelZ ? theme.accent : (theme.isLight ? "#2A241E" : theme.zodiac);
+      ctx.globalAlpha = isSelZ ? 0.85 : 0.35;
+      for (const pt of pts) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, isSelZ ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+
+
+  const planetList = state.view === "inner" ? PLANETS.slice(0, 4) : PLANETS;
+  const isGeo = state.frame === "geo";
+  const startR = maxR * (state.view === "inner" ? 0.25 : 0.16);
+  const stepR = (maxR - startR) / (planetList.length - 1);
+  const maxAU = state.view === "inner"
+    ? (isGeo ? 2.65 : 1.68)
+    : (state.showMinors ? (isGeo ? 42.0 : 41.0) : (isGeo ? 31.8 : 30.8));
+  const pxPerAU = maxR / maxAU;
+  const geoScale = (isGeo && state.orbitMode !== "true" && state.view === "inner") ? 0.62 : (isGeo && state.orbitMode !== "true" ? 0.76 : 1.0);
+
+  const radialAnchors = planetList.map((p, i) => ({
+    lnA: Math.log(p.a),
+    px: (startR + i * stepR) * geoScale
+  }));
+  function auToCompressedPx(rAU) {
+    const lnR = Math.log(Math.max(rAU, 1e-6));
+    const last = radialAnchors.length - 1;
+    if (lnR <= radialAnchors[0].lnA) {
+      const slope = (radialAnchors[1].px - radialAnchors[0].px) / (radialAnchors[1].lnA - radialAnchors[0].lnA);
+      return Math.max(2, radialAnchors[0].px + (lnR - radialAnchors[0].lnA) * slope);
+    }
+    if (lnR >= radialAnchors[last].lnA) {
+      const slope = (radialAnchors[last].px - radialAnchors[last - 1].px) / (radialAnchors[last].lnA - radialAnchors[last - 1].lnA);
+      const damp = planetList.length > 4 ? 0.45 : 1.0;
+      return radialAnchors[last].px + (lnR - radialAnchors[last].lnA) * slope * damp;
+    }
+    for (let i = 0; i < last; i++) {
+      if (lnR <= radialAnchors[i + 1].lnA) {
+        const t = (lnR - radialAnchors[i].lnA) / (radialAnchors[i + 1].lnA - radialAnchors[i].lnA);
+        return radialAnchors[i].px + t * (radialAnchors[i + 1].px - radialAnchors[i].px);
+      }
+    }
+    return radialAnchors[last].px;
+  }
+  const radiusToPx = rAU => state.orbitMode === "true" ? rAU * pxPerAU : auToCompressedPx(rAU);
+
+  function helioVecInteractive(body, idxIfPlanet, tMs) {
+    const st = bodyPos(body, tMs);
+    const aPx = radiusToPx(st.a);
+    const drawR = state.orbitMode === "circular" ? aPx : radiusToPx(st.r);
+    const u = bodyUnit3D(st.lonRad, body.id);
+    return { ...st, aPx, drawR, x3: u.ux * drawR, y3: u.uy * drawR, z3: u.uz * drawR };
+  }
+
+  const earthIdx = planetList.findIndex(p => p.id === "earth");
+  const earthRef = isGeo ? helioVecInteractive(PLANETS[2], earthIdx >= 0 ? earthIdx : 2, state.simTimeMs) : null;
+  const sunX3 = isGeo ? -earthRef.x3 : 0;
+  const sunY3 = isGeo ? -earthRef.y3 : 0;
+  const sunZ3 = isGeo ? -earthRef.z3 : 0;
+  const sunProj = project3D(sunX3, sunY3, sunZ3);
+  const sunX = cx + sunProj.sx;
+  const sunY = cy + sunProj.sy;
+
+  if (state.view === "full") {
+    const drift = (state.simTimeMs / 86400000) * 0.0022;
+    ctx.fillStyle = theme.beltColor;
+    for (const b of belt) {
+      const a = b.angle + drift;
+      const r = radiusToPx(b.au);
+      const bp = project3D(sunX3 + Math.cos(a) * r, sunY3 + Math.sin(a) * r, sunZ3 + Math.sin(b.inc || 0) * r);
+      ctx.globalAlpha = b.alpha;
+      ctx.beginPath();
+      ctx.arc(cx + bp.sx, cy + bp.sy, b.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  const activeMinors = state.showMinors
+    ? (state.view === "inner" ? [] : MINOR_BODIES)
+    : [];
+
+  renderedBodies = [];
+  renderedMoon = null;
+  renderedSubMoons = [];
+  const moon = moonPhase(state.simTimeMs);
+
+  function computeVisualOrbit(body, idxIfPlanet) {
+    const v = helioVecInteractive(body, idxIfPlanet, state.simTimeMs);
+    const wx3 = sunX3 + v.x3, wy3 = sunY3 + v.y3, wz3 = sunZ3 + v.z3;
+    const prj = project3D(wx3, wy3, wz3);
+    const isSelected = state.selectedKind === "body" && state.selectedId === body.id;
+    return { ...v, idxIfPlanet, wx3, wy3, wz3, x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, isSelected };
+  }
+
+  const planetStates = planetList.map((p, idx) => computeVisualOrbit(p, idx));
+  const minorStates = activeMinors.map(m => computeVisualOrbit(m, -1));
+  const allBodies = [...minorStates, ...planetStates];
+
+  // Draw orbits & wakes (Tychonic orbits + true Ptolemaic epicycle trails in Geocentric mode)
+  for (const rb of allBodies) {
+    const isMinor = rb.p.kind === "minor";
+    const isEarth = rb.p.id === "earth";
+    const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
+    if (state.showOrbits || rb.isSelected) {
+      ctx.strokeStyle = rb.isSelected ? theme.accent : (isMinor ? theme.minorOrbit : theme.orbit);
+      ctx.globalAlpha = rb.isSelected ? 0.90 : isMinor ? 0.14 : (isEarth ? theme.earthOrbitAlpha : theme.orbitAlpha);
+      ctx.lineWidth = rb.isSelected ? 1.5 : isMinor ? 0.65 : (isEarth ? 1.0 : 0.85);
+      if (isMinor && !rb.isSelected) ctx.setLineDash([3, 4]);
+      const ox3 = (isGeo && isEarth) ? 0 : sunX3;
+      const oy3 = (isGeo && isEarth) ? 0 : sunY3;
+      const oz3 = (isGeo && isEarth) ? 0 : sunZ3;
+      const orbWBar = (isGeo && isEarth) ? (rb.wBarRad + Math.PI) : rb.wBarRad;
+      strokeBodyOrbit(cx, cy, ox3, oy3, oz3, rb.a, rb.aPx, rb.e, orbWBar, radiusToPx, rb.p.id, w, h);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+
+    if (state.showTrails && !isMinor) {
+      if (isGeo) {
+        if (!isEarth) {
+          const spanDays = rb.p.id === "mercury" ? 210 : rb.p.id === "venus" ? 580 : rb.p.id === "mars" ? 680 : 540;
+          const segs = 56;
+          let prevX = rb.x;
+          let prevY = rb.y;
+          for (let i = 1; i <= segs; i++) {
+            const frac = i / segs;
+            const tMs = state.simTimeMs - frac * spanDays * 86400000;
+            const ev = helioVecInteractive(PLANETS[2], earthIdx >= 0 ? earthIdx : 2, tMs);
+            const pv = helioVecInteractive(rb.p, rb.idxIfPlanet, tMs);
+            const prj = project3D(pv.x3 - ev.x3, pv.y3 - ev.y3, pv.z3 - ev.z3);
+            const nx = cx + prj.sx, ny = cy + prj.sy;
+            ctx.strokeStyle = pCol;
+            ctx.globalAlpha = (1 - frac) * (rb.isSelected ? 0.88 : (theme.isLight ? 0.44 : 0.54));
+            ctx.lineWidth = (rb.isSelected ? 2.1 : 1.35) * (1 - frac * 0.55);
+            ctx.beginPath();
+            ctx.moveTo(prevX, prevY);
+            ctx.lineTo(nx, ny);
+            ctx.stroke();
+            prevX = nx;
+            prevY = ny;
+          }
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        const trailDeg = state.view === "inner" ? 60 : 46;
+        const segs = 18;
+        const isCirc = state.orbitMode === "circular";
+        const pLat = rb.a * (1 - rb.e * rb.e);
+        function evalTrailPt(ang) {
+          const r = isCirc ? rb.aPx : radiusToPx(pLat / (1 + rb.e * Math.cos(ang - rb.wBarRad)));
+          const u = bodyUnit3D(ang, rb.p.id);
+          const pr = project3D(u.ux * r, u.uy * r, u.uz * r);
+          return { x: cx + pr.sx, y: cy + pr.sy };
+        }
+        let prevAng = rb.lonRad;
+        let prevPt = evalTrailPt(prevAng);
+        for (let i = 0; i < segs; i++) {
+          const t0 = i / segs;
+          const t1 = (i + 1) / segs;
+          const nextAng = (rb.lonDeg - t1 * trailDeg) * DEG2RAD;
+          const nextPt = evalTrailPt(nextAng);
+          ctx.strokeStyle = pCol;
+          ctx.globalAlpha = (1 - t0) * (rb.isSelected ? 0.85 : (theme.isLight ? 0.42 : 0.50));
+          ctx.lineWidth = (rb.isSelected ? 2.2 : 1.45) * (1 - t0 * 0.55);
+          ctx.beginPath();
+          const st = { drawing: false };
+          strokeAdaptiveSegment(evalTrailPt, prevAng, nextAng, prevPt, nextPt, w, h, st, 10);
+          if (st.drawing) ctx.stroke();
+          prevAng = nextAng;
+          prevPt = nextPt;
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    renderedBodies.push(rb);
+  }
+
+  const pulse = theme.isLight ? 1.0 : (1 + 0.03 * Math.sin(now * 0.0022));
+  const useTrueSizes = state.orbitMode === "true" && state.trueSizes;
+  const sunR = useTrueSizes
+    ? Math.max(1.5, PHYS_RADIUS_AU.sun * pxPerAU)
+    : (state.orbitMode === "true"
+      ? Math.max(3.5, Math.min(14, pxPerAU * 0.14))
+      : Math.max(6, maxR * (state.view === "inner" ? (isGeo ? 0.068 : 0.085) : (isGeo ? 0.054 : 0.066))));
+  renderedSun = { x: sunX, y: sunY, r: Math.max(20, sunR * 1.8) };
+
+  function drawSunBody() {
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, sunR * 0.15, sunX, sunY, sunR * 3.4 * pulse);
+    sunGrad.addColorStop(0, theme.sunCore);
+    sunGrad.addColorStop(0.28, theme.sunMid);
+    sunGrad.addColorStop(0.55, theme.isLight ? "rgba(201, 126, 40, 0.22)" : "rgba(255, 174, 66, 0.30)");
+    sunGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR * 3.4 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = theme.sunCore;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunR * 0.86, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (state.selectedKind === "sun") {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Draw minor bodies, planets & Sun depth-sorted back-to-front
+  const zoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
+  const bodyCjkFace = state.lang === "zh"
+    ? '"Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU", "SimSun", serif'
+    : state.lang === "ja"
+      ? '"Hiragino Mincho ProN", "YuMincho", "Noto Serif CJK JP", serif'
+      : state.lang === "ko"
+        ? '"AppleMyungjo", "Batang", "Noto Serif CJK KR", serif'
+        : '"Baskerville", Georgia, serif';
+  const labelFont = theme.style === "atlas"
+    ? (state.lang === "el"
+      ? 'italic 11.5px "Palatino", "Palatino Linotype", "Times New Roman", serif'
+      : isNoItalicLang()
+        ? ('11.5px ' + bodyCjkFace)
+        : 'italic 11.5px "Baskerville", Georgia, serif')
+    : theme.style === "flight"
+      ? (state.lang === "el" ? '500 10px "Menlo", "DejaVu Sans Mono", monospace' : '500 10px "SF Mono", Menlo, monospace')
+      : (state.lang === "el" ? '500 11px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : '500 11px "Avenir Next", -apple-system, sans-serif');
+
+  function drawSaturnRingHalf(rb, ringR, pCol, frontHalf) {
+    if (ringR < 2.2) return;
+    // True J2000 Saturn ring plane in ecliptic coords: inc = 28.05°, ascending node = 169.53°
+    const inc = 28.05 * DEG2RAD, node = 169.53 * DEG2RAD;
+    const cosN = Math.cos(node), sinN = Math.sin(node);
+    const cosI = Math.cos(inc), sinI = Math.sin(inc);
+    const e1x = cosN, e1y = sinN, e1z = 0;
+    const e2x = -sinN * cosI, e2y = cosN * cosI, e2z = sinI;
+    const dA = project3D(e1x, e1y, e1z).depth;
+    const dB = project3D(e2x, e2y, e2z).depth;
+    const phi = Math.atan2(dB, dA);
+    const aStart = frontHalf ? (phi - Math.PI * 0.5) : (phi + Math.PI * 0.5);
+    const aEnd = aStart + Math.PI;
+    const steps = Math.max(32, Math.min(112, Math.ceil(ringR * 0.55)));
+    function ringPt(a, r) {
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const p = project3D(
+        rb.wx3 + (ca * e1x + sa * e2x) * r,
+        rb.wy3 + (ca * e1y + sa * e2y) * r,
+        rb.wz3 + (ca * e1z + sa * e2z) * r
+      );
+      return { x: cx + p.sx, y: cy + p.sy };
+    }
+    ctx.save();
+    if (ringR < 9.5) {
+      ctx.strokeStyle = pCol;
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = Math.max(1.1, ringR * 0.24);
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) {
+        const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), ringR * 0.84);
+        if (k === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+    } else {
+      // Multi-band Saturn rings (C ring, bright B ring, Cassini Division gap, outer A ring)
+      const bands = [
+        [0.545, 0.673, theme.isLight ? 0.22 : 0.24],
+        [0.673, 0.859, theme.isLight ? 0.72 : 0.78],
+        [0.893, 1.000, theme.isLight ? 0.54 : 0.58]
+      ];
+      ctx.fillStyle = pCol;
+      for (const [rInFrac, rOutFrac, alpha] of bands) {
+        const rIn = ringR * rInFrac;
+        const rOut = ringR * rOutFrac;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        for (let k = 0; k <= steps; k++) {
+          const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), rOut);
+          if (k === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        for (let k = steps; k >= 0; k--) {
+          const pt = ringPt(aStart + (k / steps) * (aEnd - aStart), rIn);
+          ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  function collectParentSubMoons(rb, pr) {
+    if (state.orbitMode !== "true") return [];
+    const moons = PLANET_MOONS.filter(m => m.parent === rb.p.id);
+    const out = [];
+    for (const m of moons) {
+      const mOrb = m.aAU * pxPerAU;
+      if (mOrb < pr + 3) continue;
+      const isSelM = state.selectedKind === "submoon" && state.selectedId === m.id;
+      const wRad = (m.wDeg || 0) * DEG2RAD;
+      const incRad = (m.incDeg || 0) * DEG2RAD;
+      const nodeRad = (m.nodeDeg || 0) * DEG2RAD;
+      const e = m.e || 0;
+      if (state.showOrbits || isSelM) {
+        ctx.strokeStyle = isSelM ? theme.accent : theme.orbit;
+        ctx.globalAlpha = isSelM ? 0.65 : 0.24;
+        ctx.lineWidth = isSelM ? 1.0 : 0.65;
+        ctx.beginPath();
+        const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
+        for (let k = 0; k <= steps; k++) {
+          const E = (k / steps) * Math.PI * 2;
+          const pt = projectOrbitalPointAU(m.aAU, e, E, wRad, incRad, nodeRad);
+          const prj = project3D(rb.wx3 + pt.xAU * pxPerAU, rb.wy3 + pt.yAU * pxPerAU, rb.wz3 + pt.zAU * pxPerAU);
+          if (k === 0) ctx.moveTo(cx + prj.sx, cy + prj.sy);
+          else ctx.lineTo(cx + prj.sx, cy + prj.sy);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      const off = subMoonOffsetAU(m, state.simTimeMs);
+      const mp = project3D(rb.wx3 + off.xAU * pxPerAU, rb.wy3 + off.yAU * pxPerAU, rb.wz3 + off.zAU * pxPerAU);
+      const mr = useTrueSizes ? Math.max(1.0, m.physRadiusAU * pxPerAU) : (state.view === "inner" ? 2.0 : 1.7);
+      const mx = cx + mp.sx, my = cy + mp.sy;
+      renderedSubMoons.push({ m, x: mx, y: my, r: mr });
+      out.push({ m, mx, my, mr, mOrb, isSelM, depth: mp.depth });
+    }
+    return out;
+  }
+
+  function drawSubMoonDot(item) {
+    const { m, mx, my, mr, mOrb, isSelM } = item;
+    if (isSelM) {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(mr + 4.5, 7), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = isSelM ? theme.accent : (theme.isLight ? m.lightColor : m.color);
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+    if ((state.labelMode !== "off" && mOrb >= 20) || isSelM) {
+      ctx.font = state.lang === "el" ? '500 9.5px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : '500 9.5px "Avenir Next", -apple-system, sans-serif';
+      ctx.fillStyle = isSelM ? theme.accent : theme.textMuted;
+      ctx.globalAlpha = isSelM ? 0.96 : 0.76;
+      ctx.fillText(tBody(m.id, m.name), mx + mr + 4, my + 3);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const renderQueue = [
+    { kind: "sun", depth: sunProj.depth },
+    ...renderedBodies.map(rb => ({ kind: "body", rb, depth: rb.depth }))
+  ];
+  renderQueue.sort((a, b) => a.depth - b.depth);
+
+  for (const item of renderQueue) {
+    if (item.kind === "sun") {
+      drawSunBody();
+      continue;
+    }
+    const rb = item.rb;
+    const isMinor = rb.p.kind === "minor";
+    const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
+    const pr = useTrueSizes
+      ? Math.max(1.2, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
+      : (rb.p.radiusPx[state.view] * (isMinor ? 0.9 : 0.82) * zoomScale);
+
+    const subMoons = collectParentSubMoons(rb, pr);
+    for (const sm of subMoons) if (sm.depth < rb.depth) drawSubMoonDot(sm);
+
+    if (rb.isSelected) {
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, Math.max(pr + 7, 9), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (isMinor) {
+      ctx.save();
+      ctx.fillStyle = rb.isSelected ? theme.accent : pCol;
+      ctx.globalAlpha = rb.isSelected ? 1.0 : 0.86;
+      if (useTrueSizes) {
+        ctx.beginPath();
+        ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.translate(rb.x, rb.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-pr, -pr, pr * 2, pr * 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
+
+      if ((state.showMinorLabels && state.labelMode !== "off") || rb.isSelected) {
+        const useSym = state.labelMode === "symbols";
+        ctx.font = useSym ? '12px "Apple Symbols", "STIXGeneral", "Times New Roman", serif' : labelFont;
+        ctx.fillStyle = rb.isSelected ? theme.accent : theme.textMuted;
+        ctx.fillText(useSym ? rb.p.symbol : tBody(rb.p.id, rb.p.name), rb.x + pr + 5, rb.y + 4);
+      }
+      continue;
+    }
+
+    if (!theme.isLight) {
+      const pGrad = ctx.createRadialGradient(rb.x, rb.y, pr * 0.3, rb.x, rb.y, pr * 2.4);
+      pGrad.addColorStop(0, rb.p.glow);
+      pGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = pGrad;
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, pr * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    const ringRx = rb.p.hasRings ? (useTrueSizes ? (0.000914 * pxPerAU) : (pr * 2.25)) : 0;
+    if (rb.p.hasRings) drawSaturnRingHalf(rb, ringRx, pCol, false);
+
+    const useShaded = state.planetShading === "shaded" || (state.planetShading === "auto" && !theme.isLight);
+    if (!useShaded) {
+      ctx.fillStyle = pCol;
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = theme.isLight ? "rgba(30, 26, 21, 0.35)" : "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    } else {
+      const toSun = Math.atan2(sunY - rb.y, sunX - rb.x);
+      const litX = rb.x + Math.cos(toSun) * pr * 0.36;
+      const litY = rb.y + Math.sin(toSun) * pr * 0.36;
+      const bodyGrad = ctx.createRadialGradient(litX, litY, pr * 0.12, rb.x, rb.y, pr * 1.15);
+      bodyGrad.addColorStop(0, "#ffffff");
+      bodyGrad.addColorStop(0.28, pCol);
+      bodyGrad.addColorStop(1, theme.isLight ? "rgba(28, 22, 16, 0.72)" : "#0d0f18");
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
+      ctx.fill();
+      if (theme.isLight) {
+        ctx.strokeStyle = "rgba(30, 26, 21, 0.22)";
+        ctx.lineWidth = 0.65;
+        ctx.stroke();
+      }
+    }
+
+    if (rb.p.hasRings) drawSaturnRingHalf(rb, ringRx, pCol, true);
+
+    const trueMoonPx = 0.00257 * pxPerAU;
+    const showMoon = rb.p.id === "earth" && (state.orbitMode === "true" ? trueMoonPx >= pr + 3 : true);
+    if (showMoon) {
+      const moonSelected = state.selectedKind === "moon";
+      let mx, my;
+      if (state.orbitMode === "true") {
+        const em = earthMoonOffsetAU(rb.lonRad, moon.angleRad, state.simTimeMs);
+        if (state.showOrbits || moonSelected) {
+          ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
+          ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
+          ctx.lineWidth = moonSelected ? 1.1 : 0.75;
+          ctx.beginPath();
+          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, trueMoonPx)))));
+          const cosN = Math.cos(em.nodeRad), sinN = Math.sin(em.nodeRad);
+          const cosI = Math.cos(em.incRad), sinI = Math.sin(em.incRad);
+          for (let k = 0; k <= steps; k++) {
+            const th = (k / steps) * Math.PI * 2;
+            const rAU = (em.a * (1 - em.e * em.e)) / (1 + em.e * Math.cos(th - em.wRad));
+            const u = th - em.nodeRad;
+            const xAU = rAU * (cosN * Math.cos(u) - sinN * Math.sin(u) * cosI);
+            const yAU = rAU * (sinN * Math.cos(u) + cosN * Math.sin(u) * cosI);
+            const zAU = rAU * (Math.sin(u) * sinI);
+            const op = project3D(rb.wx3 + xAU * pxPerAU, rb.wy3 + yAU * pxPerAU, rb.wz3 + zAU * pxPerAU);
+            if (k === 0) ctx.moveTo(cx + op.sx, cy + op.sy);
+            else ctx.lineTo(cx + op.sx, cy + op.sy);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        const mp = project3D(rb.wx3 + em.xAU * pxPerAU, rb.wy3 + em.yAU * pxPerAU, rb.wz3 + em.zAU * pxPerAU);
+        mx = cx + mp.sx; my = cy + mp.sy;
+      } else {
+        const mOrb = pr + (state.view === "inner" ? 10 : 5.5);
+        if (state.showOrbits || moonSelected) {
+          ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
+          ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
+          ctx.lineWidth = moonSelected ? 1.1 : 0.75;
+          ctx.beginPath();
+          const steps = Math.max(64, Math.min(256, Math.ceil(Math.PI * 2 / Math.sqrt(1.2 / Math.max(20, mOrb)))));
+          for (let k = 0; k <= steps; k++) {
+            const a = (k / steps) * Math.PI * 2;
+            const op = project3D(rb.wx3 + Math.cos(a) * mOrb, rb.wy3 + Math.sin(a) * mOrb, rb.wz3);
+            if (k === 0) ctx.moveTo(cx + op.sx, cy + op.sy);
+            else ctx.lineTo(cx + op.sx, cy + op.sy);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        const mRad = rb.lonRad + Math.PI + moon.angleRad;
+        const mp = project3D(rb.wx3 + Math.cos(mRad) * mOrb, rb.wy3 + Math.sin(mRad) * mOrb, rb.wz3);
+        mx = cx + mp.sx; my = cy + mp.sy;
+      }
+      const mr = useTrueSizes ? Math.max(1.0, PHYS_RADIUS_AU.moon * pxPerAU) : (state.view === "inner" ? 2.3 : 1.7);
+      renderedMoon = { x: mx, y: my, r: mr };
+      if (moonSelected) {
+        ctx.strokeStyle = theme.accent;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(mx, my, mr + 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = moonSelected ? theme.accent : theme.textPrimary;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
+
+    if (state.labelMode !== "off" || rb.isSelected) {
+      const hideCrowded = state.orbitMode === "true" && state.view === "full" && state.zoom < 3.2 && rb.a < 2.0 && !rb.isSelected;
+      if (!hideCrowded) {
+        const useSym = state.labelMode === "symbols";
+        ctx.font = useSym ? '13px "Apple Symbols", "STIXGeneral", "Times New Roman", serif' : labelFont;
+        ctx.fillStyle = rb.isSelected ? theme.accent : theme.textPrimary;
+        ctx.globalAlpha = rb.isSelected ? 1.0 : 0.88;
+        ctx.fillText(useSym ? rb.p.symbol : tBody(rb.p.id, rb.p.name), rb.x + pr + (rb.p.hasRings ? 10 : 6), rb.y + 4);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  if (now - lastHudSync > 100) {
+    lastHudSync = now;
+    const d = new Date(state.simTimeMs);
+    dateText.textContent = formatDate(d);
+    moonPctEl.textContent = moon.illumination + "%";
+    moonPhaseEl.textContent = tPhase(moon.phaseIdx, moon.name);
+    moonLitPath.setAttribute("d", moonPhaseSVGPath(moon.ph));
+    syncDatePicker();
+    if (state.selectedId) updateInspector();
+  }
+
+  requestAnimationFrame(render);
+}
+
+function applyLang(code) {
+  state.lang = (I18N_MAP && I18N_MAP[code]) ? code : "en";
+  const loc = curLocale();
+  document.documentElement.lang = state.lang === "zh" ? "zh-Hant" : state.lang;
+  document.documentElement.dir = (loc && loc.dir === "rtl") ? "rtl" : "ltr";
+  try { localStorage.setItem("orrery_lang", state.lang); } catch (e) {}
+  if (loc && loc.ui && loc.ui.pageTitle) document.title = loc.ui.pageTitle;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.getAttribute("data-i18n");
+    if (loc && loc.ui && loc.ui[key] != null) el.textContent = loc.ui[key];
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    const key = el.getAttribute("data-i18n-title");
+    if (loc && loc.ui && loc.ui[key] != null) el.setAttribute("title", loc.ui[key]);
+  });
+  const sel = document.getElementById("langSelect");
+  if (sel && sel.value !== state.lang) sel.value = state.lang;
+  applyTheme(state.style, state.appearance);
+  syncHeaderMode();
+  syncSpeedLabel();
+  updateInspector();
+  lastHudSync = 0;
+}
+if (I18N_MAP && I18N_KEYS.length > 1) {
+  const sec = document.getElementById("langSection");
+  const sel = document.getElementById("langSelect");
+  I18N_KEYS.forEach(code => {
+    const opt = document.createElement("option");
+    opt.value = code;
+    opt.textContent = I18N_MAP[code].label || code;
+    sel.appendChild(opt);
+  });
+  sec.style.display = "";
+  sel.addEventListener("change", () => applyLang(sel.value));
+  applyLang(state.lang);
+}
+
+requestAnimationFrame(render);
+
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+const aboutModal = document.getElementById("aboutModal");
+const btnAbout = document.getElementById("btnAbout");
+const btnCloseAbout = document.getElementById("btnCloseAbout");
+function toggleAbout(open) {
+  if (!aboutModal) return;
+  const next = typeof open === "boolean" ? open : !aboutModal.classList.contains("open");
+  aboutModal.classList.toggle("open", next);
+  if (next) toggleMenu(false);
+}
+if (btnAbout) btnAbout.addEventListener("click", () => toggleAbout(true));
+if (btnCloseAbout) btnCloseAbout.addEventListener("click", () => toggleAbout(false));
+if (aboutModal) {
+  aboutModal.addEventListener("click", e => {
+    if (e.target === aboutModal) toggleAbout(false);
+  });
+}

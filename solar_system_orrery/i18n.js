@@ -41,7 +41,7 @@ window.ORRERY_I18N = {
       "orbits": "Orbit Lines",
       "trails": "Orbital Trails",
       "zodiac": "IAU Zodiac Glyphs",
-      "constellations": "Constellation Lines (12)",
+      "constellations": "Constellations",
       "stars": "Background Stars",
       "starLabels": "Star Labels",
       "full": "Full",
@@ -98,7 +98,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Play / Pause",
       "tipPrev": "Previous Day",
       "tipNext": "Next Day",
-      "tipFollow": "Track & Follow"
+      "tipFollow": "Track & Follow",
+      "constZodiac": "Zodiac",
+      "constAll": "All 88",
+      "starsBright": "Bright",
+      "starsFull": "Full (5k)",
+      "starMagLimit": "Mag Limit",
+      "aboutBtn": "Sources & Methodology"
     },
     "months": [
       "JAN",
@@ -251,7 +257,7 @@ window.ORRERY_I18N = {
       "orbits": "Umlaufbahnen",
       "trails": "Bahnspuren",
       "zodiac": "Tierkreis-Symbole",
-      "constellations": "Sternbilder (12)",
+      "constellations": "Sternbilder",
       "stars": "Hintergrundsterne",
       "starLabels": "Sternnamen",
       "full": "Gesamt",
@@ -308,7 +314,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Start / Pause",
       "tipPrev": "Vorheriger Tag",
       "tipNext": "Nächster Tag",
-      "tipFollow": "Verfolgen"
+      "tipFollow": "Verfolgen",
+      "constZodiac": "Tierkreis",
+      "constAll": "Alle 88",
+      "starsBright": "Hell",
+      "starsFull": "Alle (5k)",
+      "starMagLimit": "Grenzmag.",
+      "aboutBtn": "Quellen & Methodik"
     },
     "months": [
       "JAN",
@@ -542,7 +554,7 @@ window.ORRERY_I18N = {
       "orbits": "Órbitas",
       "trails": "Estelas orbitales",
       "zodiac": "Glifos del Zodíaco",
-      "constellations": "Constelaciones (12)",
+      "constellations": "Constelaciones",
       "stars": "Estrellas de fondo",
       "starLabels": "Nombres de estrellas",
       "full": "Todo",
@@ -599,7 +611,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Reproducir / Pausar",
       "tipPrev": "Día anterior",
       "tipNext": "Día siguiente",
-      "tipFollow": "Seguir cuerpo"
+      "tipFollow": "Seguir cuerpo",
+      "constZodiac": "Zodíaco",
+      "constAll": "Todas 88",
+      "starsBright": "Brillantes",
+      "starsFull": "Cielo (5k)",
+      "starMagLimit": "Mag. máx.",
+      "aboutBtn": "Fuentes y metodología"
     },
     "months": [
       "ENE",
@@ -837,7 +855,7 @@ window.ORRERY_I18N = {
       "orbits": "Orbites",
       "trails": "Traînées orbitales",
       "zodiac": "Glyphes du Zodiaque",
-      "constellations": "Constellations (12)",
+      "constellations": "Constellations",
       "stars": "Étoiles de fond",
       "starLabels": "Noms des étoiles",
       "full": "Complet",
@@ -894,7 +912,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Lecture / Pause",
       "tipPrev": "Jour précédent",
       "tipNext": "Jour suivant",
-      "tipFollow": "Suivre l'astre"
+      "tipFollow": "Suivre l'astre",
+      "constZodiac": "Zodiaque",
+      "constAll": "Les 88",
+      "starsBright": "Brillantes",
+      "starsFull": "Ciel (5k)",
+      "starMagLimit": "Mag. max",
+      "aboutBtn": "Sources et méthodologie"
     },
     "months": [
       "JAN",
@@ -1128,7 +1152,7 @@ window.ORRERY_I18N = {
       "orbits": "Линии орбит",
       "trails": "Орбитальные следы",
       "zodiac": "Знаки зодиака (IAU)",
-      "constellations": "Созвездия (12)",
+      "constellations": "Созвездия",
       "stars": "Фоновые звёзды",
       "starLabels": "Подписи звёзд",
       "full": "Вся",
@@ -1185,7 +1209,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Пуск / Пауза",
       "tipPrev": "Предыдущий день",
       "tipNext": "Следующий день",
-      "tipFollow": "Следить за объектом"
+      "tipFollow": "Следить за объектом",
+      "constZodiac": "Зодиак",
+      "constAll": "Все 88",
+      "starsBright": "Яркие",
+      "starsFull": "Небо (5k)",
+      "starMagLimit": "Зв. вел.",
+      "aboutBtn": "Источники и методика"
     },
     "months": [
       "ЯНВ",
@@ -1488,7 +1518,7 @@ window.ORRERY_I18N = {
       "orbits": "خطوط المدارات",
       "trails": "مسارات الحركة",
       "zodiac": "رموز البروج (IAU)",
-      "constellations": "خطوط الكوكبات (12)",
+      "constellations": "الكوكبات",
       "stars": "نجوم الخلفية",
       "starLabels": "أسماء النجوم",
       "full": "كامل",
@@ -1545,7 +1575,13 @@ window.ORRERY_I18N = {
       "tipPlay": "تشغيل / إيقاف",
       "tipPrev": "اليوم السابق",
       "tipNext": "اليوم التالي",
-      "tipFollow": "تتبع الجرم"
+      "tipFollow": "تتبع الجرم",
+      "constZodiac": "البروج",
+      "constAll": "الكل 88",
+      "starsBright": "لامعة",
+      "starsFull": "كامل (5k)",
+      "starMagLimit": "حد القدر",
+      "aboutBtn": "المصادر والمنهجية"
     },
     "months": [
       "يناير",
@@ -1847,7 +1883,7 @@ window.ORRERY_I18N = {
       "orbits": "軌道線",
       "trails": "軌道尾跡",
       "zodiac": "黃道十二宮符號",
-      "constellations": "黃道星座連線 (12)",
+      "constellations": "星座連線",
       "stars": "背景恆星",
       "starLabels": "恆星標籤",
       "full": "全景",
@@ -1904,7 +1940,13 @@ window.ORRERY_I18N = {
       "tipPlay": "播放 / 暫停",
       "tipPrev": "前一天",
       "tipNext": "後一天",
-      "tipFollow": "追蹤天體"
+      "tipFollow": "追蹤天體",
+      "constZodiac": "黃道",
+      "constAll": "全天 88",
+      "starsBright": "亮星",
+      "starsFull": "全天 (5k)",
+      "starMagLimit": "星等上限",
+      "aboutBtn": "資料來源與方法"
     },
     "months": [
       "1月",
@@ -2209,7 +2251,7 @@ window.ORRERY_I18N = {
       "orbits": "軌道線",
       "trails": "軌道トレイル",
       "zodiac": "黄道十二宮記号",
-      "constellations": "黄道星座線 (12)",
+      "constellations": "星座線",
       "stars": "背景恒星",
       "starLabels": "恒星ラベル",
       "full": "全体",
@@ -2266,7 +2308,13 @@ window.ORRERY_I18N = {
       "tipPlay": "再生 / 一時停止",
       "tipPrev": "前日",
       "tipNext": "翌日",
-      "tipFollow": "天体を追尾"
+      "tipFollow": "天体を追尾",
+      "constZodiac": "黄道",
+      "constAll": "全天 88",
+      "starsBright": "輝星",
+      "starsFull": "全天 (5k)",
+      "starMagLimit": "限界等級",
+      "aboutBtn": "データ出典・計算手法"
     },
     "months": [
       "1月",
@@ -2571,7 +2619,7 @@ window.ORRERY_I18N = {
       "orbits": "궤도선",
       "trails": "궤도 궤적",
       "zodiac": "황도 12궁 기호",
-      "constellations": "황도 별자리선 (12)",
+      "constellations": "별자리선",
       "stars": "배경 별",
       "starLabels": "별 라벨",
       "full": "전체",
@@ -2628,7 +2676,13 @@ window.ORRERY_I18N = {
       "tipPlay": "재생 / 일시정지",
       "tipPrev": "이전 날",
       "tipNext": "다음 날",
-      "tipFollow": "천체 추적"
+      "tipFollow": "천체 추적",
+      "constZodiac": "황도",
+      "constAll": "전천 88",
+      "starsBright": "밝은 별",
+      "starsFull": "전천 (5k)",
+      "starMagLimit": "한계 등급",
+      "aboutBtn": "데이터 출처 및 방법론"
     },
     "months": [
       "1월",
@@ -2932,7 +2986,7 @@ window.ORRERY_I18N = {
       "orbits": "Lineae Orbitarum",
       "trails": "Vestigia Orbitalia",
       "zodiac": "Signa Zodiaci (IAU)",
-      "constellations": "Constellationes (12)",
+      "constellations": "Constellationes",
       "stars": "Stellae Fixae",
       "starLabels": "Nomina Stellarum",
       "full": "Totum",
@@ -2989,7 +3043,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Agere / Sistere",
       "tipPrev": "Dies Prior",
       "tipNext": "Dies Sequens",
-      "tipFollow": "Sequi"
+      "tipFollow": "Sequi",
+      "constZodiac": "Zodiacus",
+      "constAll": "Omnes 88",
+      "starsBright": "Clarae",
+      "starsFull": "Omnes (5k)",
+      "starMagLimit": "Mag. max",
+      "aboutBtn": "Fontes et Methodus"
     },
     "months": [
       "IAN",
@@ -3228,7 +3288,7 @@ window.ORRERY_I18N = {
       "orbits": "Τροχιαί",
       "trails": "Ἴχνη Τροχιῶν",
       "zodiac": "Ζῴδια (IAU)",
-      "constellations": "Ἀστερισμοί (12)",
+      "constellations": "Ἀστερισμοί",
       "stars": "Ἀπλανεῖς Ἀστέρες",
       "starLabels": "Ὀνόματα Ἀστέρων",
       "full": "Ὅλον",
@@ -3285,7 +3345,13 @@ window.ORRERY_I18N = {
       "tipPlay": "Κίνησις / Παῦσις",
       "tipPrev": "Προηγουμένη Ἡμέρα",
       "tipNext": "Ἑπομένη Ἡμέρα",
-      "tipFollow": "Ἀκολούθησις"
+      "tipFollow": "Ἀκολούθησις",
+      "constZodiac": "Ζῳδιακός",
+      "constAll": "Πάντες 88",
+      "starsBright": "Λαμπροί",
+      "starsFull": "Πάντες (5k)",
+      "starMagLimit": "Ὅριον μεγ.",
+      "aboutBtn": "Πηγαὶ καὶ Μέθοδος"
     },
     "months": [
       "ΙΑΝ",
