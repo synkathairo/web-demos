@@ -33,6 +33,9 @@
   </div>
   <div class="top-actions">
     <button class="pill-toggle" id="btnView" title="Switch Full / Inner System" data-i18n-title="tipView">Full</button>
+    <button class="icon-btn" id="btnSearch" title="Search Objects (/)" data-i18n-title="tipSearch" aria-label="Search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>
+    </button>
     <button class="icon-btn" id="btnMenu" title="Theme & Display Options" data-i18n-title="tipMenu" aria-label="Display Options">
       <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>
     </button>
@@ -40,6 +43,15 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
     </button>
   </div>
+</div>
+
+<div class="search-panel" id="searchPanel" role="dialog" aria-label="Search">
+  <div class="search-input-row">
+    <svg class="search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="20.5" y2="20.5"/></svg>
+    <input type="text" id="searchInput" class="search-input" autocomplete="off" spellcheck="false" placeholder="Search planets, moons, asteroids, stars…" data-i18n-placeholder="searchPlaceholder">
+    <button class="search-clear" id="searchClear" aria-label="Clear">×</button>
+  </div>
+  <div class="search-results" id="searchResults"></div>
 </div>
 
 <div class="popover" id="popover">

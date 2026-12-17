@@ -117,7 +117,13 @@ window.ORRERY_I18N = {
       "skyBright": "Brightness",
       "fullGlobe": "Full 3D Celestial Globe",
       "resetDefaults": "Reset Defaults",
-      "compassRing": "Ecliptic Ring"
+      "compassRing": "Ecliptic Ring",
+      "tipSearch": "Search Objects (/)",
+      "searchPlaceholder": "Search planets, moons, asteroids, stars…",
+      "searchEmpty": "No matching objects",
+      "searchHint": "Try: Saturn, Titan, Halley, Gonggong, Sirius, Orion",
+      "constellation": "Constellation",
+      "iauConst": "IAU Constellation"
     },
     "months": [
       "JAN",
@@ -358,7 +364,13 @@ window.ORRERY_I18N = {
       "skyBright": "Helligkeit",
       "fullGlobe": "Volle 3D-Himmelskugel",
       "resetDefaults": "Zurücksetzen",
-      "compassRing": "Ekliptikring"
+      "compassRing": "Ekliptikring",
+      "tipSearch": "Objekte suchen (/)",
+      "searchPlaceholder": "Planeten, Monde, Asteroiden, Sterne suchen…",
+      "searchEmpty": "Keine passenden Objekte",
+      "searchHint": "z. B. Saturn, Titan, Halley, Gonggong, Sirius, Orion",
+      "constellation": "Sternbild",
+      "iauConst": "IAU-Sternbild"
     },
     "months": [
       "JAN",
@@ -680,7 +692,13 @@ window.ORRERY_I18N = {
       "skyBright": "Brillo",
       "fullGlobe": "Esfera celeste 3D completa",
       "resetDefaults": "Restablecer",
-      "compassRing": "Anillo eclíptico"
+      "compassRing": "Anillo eclíptico",
+      "tipSearch": "Buscar objetos (/)",
+      "searchPlaceholder": "Buscar planetas, lunas, asteroides, estrellas…",
+      "searchEmpty": "Sin resultados",
+      "searchHint": "Prueba: Saturno, Titán, Halley, Gonggong, Sirio, Orión",
+      "constellation": "Constelación",
+      "iauConst": "Constelación UAI"
     },
     "months": [
       "ENE",
@@ -1006,7 +1024,13 @@ window.ORRERY_I18N = {
       "skyBright": "Luminosité",
       "fullGlobe": "Sphère céleste 3D complète",
       "resetDefaults": "Réinitialiser",
-      "compassRing": "Anneau écliptique"
+      "compassRing": "Anneau écliptique",
+      "tipSearch": "Rechercher des objets (/)",
+      "searchPlaceholder": "Planètes, lunes, astéroïdes, étoiles…",
+      "searchEmpty": "Aucun objet trouvé",
+      "searchHint": "Essayez : Saturne, Titan, Halley, Gonggong, Sirius, Orion",
+      "constellation": "Constellation",
+      "iauConst": "Constellation UAI"
     },
     "months": [
       "JAN",
@@ -1328,7 +1352,13 @@ window.ORRERY_I18N = {
       "skyBright": "Яркость",
       "fullGlobe": "Полная 3D-небесная сфера",
       "resetDefaults": "Сбросить",
-      "compassRing": "Кольцо эклиптики"
+      "compassRing": "Кольцо эклиптики",
+      "tipSearch": "Поиск объектов (/)",
+      "searchPlaceholder": "Планеты, спутники, астероиды, звёзды…",
+      "searchEmpty": "Объекты не найдены",
+      "searchHint": "Например: Сатурн, Титан, Галлей, Гунгун, Сириус, Орион",
+      "constellation": "Созвездие",
+      "iauConst": "Созвездие МАС"
     },
     "months": [
       "ЯНВ",
@@ -1719,7 +1749,13 @@ window.ORRERY_I18N = {
       "skyBright": "السطوع",
       "fullGlobe": "كرة سماوية 3D كاملة",
       "resetDefaults": "إعادة ضبط",
-      "compassRing": "حلقة البروج"
+      "compassRing": "حلقة البروج",
+      "tipSearch": "بحث عن الأجرام (/)",
+      "searchPlaceholder": "ابحث عن كواكب، أقمار، كويكبات، نجوم…",
+      "searchEmpty": "لا توجد نتائج مطابقة",
+      "searchHint": "جرّب: زحل، تيتان، هالي، غونغونغ، الشعرى، الجبار",
+      "constellation": "كوكبة",
+      "iauConst": "كوكبة الاتحاد الفلكي"
     },
     "months": [
       "يناير",
@@ -2109,7 +2145,13 @@ window.ORRERY_I18N = {
       "skyBright": "亮度",
       "fullGlobe": "完整 3D 天球",
       "resetDefaults": "重設預設值",
-      "compassRing": "黃道刻度環"
+      "compassRing": "黃道刻度環",
+      "tipSearch": "搜尋天體 (/)",
+      "searchPlaceholder": "搜尋行星、衛星、小行星、恆星…",
+      "searchEmpty": "找不到相符的天體",
+      "searchHint": "試試：土星、泰坦、哈雷、共工星、天狼星、獵戶座",
+      "constellation": "星座",
+      "iauConst": "IAU 星座"
     },
     "months": [
       "1月",
@@ -2502,7 +2544,13 @@ window.ORRERY_I18N = {
       "skyBright": "明るさ",
       "fullGlobe": "3D 全天球表示",
       "resetDefaults": "初期設定に戻す",
-      "compassRing": "黄道目盛環"
+      "compassRing": "黄道目盛環",
+      "tipSearch": "天体を検索 (/)",
+      "searchPlaceholder": "惑星・衛星・小惑星・恒星を検索…",
+      "searchEmpty": "一致する天体がありません",
+      "searchHint": "例：土星、タイタン、ハレー、ゴンゴン、シリウス、オリオン座",
+      "constellation": "星座",
+      "iauConst": "IAU 星座"
     },
     "months": [
       "1月",
@@ -2895,7 +2943,13 @@ window.ORRERY_I18N = {
       "skyBright": "밝기",
       "fullGlobe": "전체 3D 천구",
       "resetDefaults": "기본값 복원",
-      "compassRing": "황도 눈금 고리"
+      "compassRing": "황도 눈금 고리",
+      "tipSearch": "천체 검색 (/)",
+      "searchPlaceholder": "행성, 위성, 소행성, 별 검색…",
+      "searchEmpty": "일치하는 천체가 없습니다",
+      "searchHint": "예: 토성, 타이탄, 핼리, 공공, 시리우스, 오리온자리",
+      "constellation": "별자리",
+      "iauConst": "IAU 별자리"
     },
     "months": [
       "1월",
@@ -3287,7 +3341,13 @@ window.ORRERY_I18N = {
       "skyBright": "Claritas",
       "fullGlobe": "Sphaera Caelestis 3D",
       "resetDefaults": "Restituere",
-      "compassRing": "Circulus Eclipticus"
+      "compassRing": "Circulus Eclipticus",
+      "tipSearch": "Corpora quaere (/)",
+      "searchPlaceholder": "Planetas, lunas, asteroides, stellas quaere…",
+      "searchEmpty": "Nulla corpora inventa",
+      "searchHint": "Ex.: Saturnus, Titan, Halley, Gonggong, Sirius, Orion",
+      "constellation": "Constellatio",
+      "iauConst": "Constellatio IAU"
     },
     "months": [
       "IAN",
@@ -3614,7 +3674,13 @@ window.ORRERY_I18N = {
       "skyBright": "Λαμπρότης",
       "fullGlobe": "Πλήρης 3D Οὐράνιος Σφαῖρα",
       "resetDefaults": "Ἐπαναφορά",
-      "compassRing": "Κύκλος Ἐκλειπτικῆς"
+      "compassRing": "Κύκλος Ἐκλειπτικῆς",
+      "tipSearch": "Ἀναζήτησις σωμάτων (/)",
+      "searchPlaceholder": "Ἀναζήτησις πλανητῶν, δορυφόρων, ἀστέρων…",
+      "searchEmpty": "Οὐδὲν σῶμα εὑρέθη",
+      "searchHint": "Δοκιμάσατε: Κρόνος, Τιτάν, Halley, Gonggong, Σείριος, Ὠρίων",
+      "constellation": "Ἀστερισμός",
+      "iauConst": "Ἀστερισμὸς IAU"
     },
     "months": [
       "ΙΑΝ",

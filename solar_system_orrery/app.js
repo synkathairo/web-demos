@@ -158,6 +158,7 @@ const state = {
   showStarLabels: qpBool("starLabels", false),
   planetShading: qpStr("shading", ["auto", "shaded", "flat"], "auto"),
   menuOpen: false,
+  searchOpen: false,
   selectedKind: null, // "body" | "sun" | "moon" | "zodiac" | "star"
   selectedId: null,
   trueSizes: qpBool("trueSizes", false),
@@ -385,6 +386,7 @@ let movedEnough = false;
 
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 canvas.addEventListener("pointerdown", e => {
+  if (state.searchOpen && typeof toggleSearch === "function") toggleSearch(false);
   if (state.menuOpen) toggleMenu(false);
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -451,6 +453,11 @@ canvas.addEventListener("wheel", e => {
 
 window.addEventListener("keydown", e => {
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.key === "/") {
+    e.preventDefault();
+    toggleSearch(true);
+    return;
+  }
   if (e.code === "Space") {
     e.preventDefault();
     state.playing = !state.playing;
@@ -468,6 +475,7 @@ window.addEventListener("keydown", e => {
   } else if (e.key === "Escape") {
     toggleAbout(false);
     toggleMenu(false);
+    toggleSearch(false);
     state.selectedKind = null;
     state.selectedId = null;
     updateInspector();
@@ -684,6 +692,7 @@ const inspector = document.getElementById("inspector");
 
 function toggleMenu(force) {
   state.menuOpen = typeof force === "boolean" ? force : !state.menuOpen;
+  if (state.menuOpen && typeof toggleSearch === "function") toggleSearch(false);
   popover.classList.toggle("open", state.menuOpen);
   btnMenu.classList.toggle("active", state.menuOpen);
 }
@@ -1010,7 +1019,7 @@ function syncDatePicker() {
 }
 
 function updateInspector() {
-  if (!state.selectedId) {
+  if (state.selectedId === null || state.selectedId === undefined || state.selectedId === "") {
     inspector.classList.remove("visible");
     return;
   }
@@ -1019,7 +1028,7 @@ function updateInspector() {
   const aliasEl = document.getElementById("inspAlias");
   if (aliasEl) aliasEl.textContent = "";
   const followBtn = document.getElementById("btnFollow");
-  const canFollow = ["body", "sun", "moon", "submoon"].includes(state.selectedKind);
+  const canFollow = ["body", "sun", "moon", "submoon", "swarm"].includes(state.selectedKind);
   followBtn.classList.toggle("hidden", !canFollow);
   const isFollowingThis = !!(state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId);
   followBtn.classList.toggle("active", isFollowingThis);
@@ -1112,6 +1121,32 @@ function updateInspector() {
     document.getElementById("inspM2Val").textContent = spanDeg.toFixed(1) + "°";
     document.getElementById("inspM3Lbl").textContent = t("mIau", "IAU");
     document.getElementById("inspM3Val").textContent = z.abbr;
+    return;
+  }
+
+  if (state.selectedKind === "constellation") {
+    const c = (typeof ALL_CONSTELLATIONS !== "undefined") ? ALL_CONSTELLATIONS.find(x => x.id === state.selectedId) : null;
+    if (!c) { inspector.classList.remove("visible"); return; }
+    inspector.classList.add("visible");
+    badge.textContent = "✧";
+    badge.style.color = theme.accent;
+    badge.style.borderColor = theme.accent;
+    const localName = (c.names && (c.names[state.lang] || c.names.en)) || c.iau || c.id;
+    document.getElementById("inspName").textContent = localName;
+    if (aliasEl) {
+      if (state.lang === "en" && c.enAlias) aliasEl.textContent = c.enAlias;
+      else if (state.lang !== "en" && state.lang !== "la" && c.iau && c.iau !== localName) aliasEl.textContent = c.iau;
+    }
+    document.getElementById("inspKind").textContent = t("iauConst", "IAU Constellation");
+    const lonDeg = c.lbl ? ((c.lbl[0] * RAD2DEG) % 360 + 360) % 360 : 0;
+    const latDeg = c.lbl ? c.lbl[1] : 0;
+    document.getElementById("inspFact").textContent = (c.iau || localName) + (c.enAlias ? (" · " + c.enAlias) : "");
+    document.getElementById("inspM1Lbl").textContent = t("mEclLon", "Ecl. Lon");
+    document.getElementById("inspM1Val").textContent = lonDeg.toFixed(1) + "°";
+    document.getElementById("inspM2Lbl").textContent = "Ecl. Lat";
+    document.getElementById("inspM2Val").textContent = (latDeg >= 0 ? "+" : "") + latDeg.toFixed(1) + "°";
+    document.getElementById("inspM3Lbl").textContent = t("mIau", "IAU");
+    document.getElementById("inspM3Val").textContent = c.id.toUpperCase();
     return;
   }
 
@@ -1288,7 +1323,459 @@ function render(now) {
 
   const dims = syncCanvasSize();
   if (!dims) {
-    requestAnimationFrame(render);
+    
+// ── Universal Offline Object Search (~7,400 objects) ─────────────────────────
+const btnSearch = document.getElementById("btnSearch");
+const searchPanel = document.getElementById("searchPanel");
+const searchInput = document.getElementById("searchInput");
+const searchClear = document.getElementById("searchClear");
+const searchResults = document.getElementById("searchResults");
+
+let searchIndex = null;
+let searchIndexLang = "";
+let searchMatches = [];
+let searchActiveIdx = 0;
+
+function invalidateSearchIndex() {
+  searchIndex = null;
+  if (state.searchOpen) renderSearchResults(searchInput ? searchInput.value : "");
+}
+
+function normSearchStr(s) {
+  if (!s) return "";
+  try {
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  } catch (e) {
+    return String(s).toLowerCase();
+  }
+}
+
+function buildSearchIndex() {
+  if (searchIndex && searchIndexLang === state.lang) return searchIndex;
+  const items = [];
+  const DWARF_IDS = { pluto: 1, ceres: 1, eris: 1, haumea: 1, makemake: 1, sedna: 1 };
+
+  // 0. Sun
+  const sunLoc = tBody("sun", "Sun");
+  items.push({
+    kind: "sun", id: "sun", tier: 0, glyph: "☀︎", color: "#F6D365",
+    title: sunLoc, sub: t("star", "G2V Star"), badge: t("star", "Star"),
+    keys: [sunLoc, "Sun", "Sol"]
+  });
+
+  // 1. Planets
+  for (const p of PLANETS) {
+    const loc = tBody(p.id, p.name);
+    items.push({
+      kind: "body", id: p.id, tier: 0, glyph: p.symbol || "●", color: p.color,
+      title: loc, sub: loc !== p.name ? p.name : (p.a.toFixed(2) + " AU"),
+      badge: t("planet", "Planet"),
+      keys: [loc, p.name, p.id]
+    });
+  }
+
+  // 2. Earth's Moon + 20 Planetary Moons
+  const moonLoc = tBody("moon", "Moon");
+  items.push({
+    kind: "moon", id: "moon", tier: 1, glyph: "☽︎", color: "#D9D6CE",
+    title: moonLoc, sub: tBody("earth", "Earth"), badge: moonLoc,
+    keys: [moonLoc, "Moon", "Luna"]
+  });
+  for (const m of PLANET_MOONS) {
+    const loc = tBody(m.id, m.name);
+    const parentBody = [...PLANETS, ...MINOR_BODIES].find(b => b.id === m.parent);
+    const parentName = parentBody ? tBody(parentBody.id, parentBody.name) : m.parent;
+    items.push({
+      kind: "submoon", id: m.id, tier: 1, glyph: "○", color: m.color,
+      title: loc, sub: parentName, badge: tBody("moon", "Moon"),
+      keys: [loc, m.name, m.id, parentName, parentBody ? parentBody.name : ""]
+    });
+  }
+
+  // 3. Curated Minor Bodies (6 Dwarf Planets + 7 Asteroids)
+  for (const m of MINOR_BODIES) {
+    const loc = tBody(m.id, m.name);
+    const isDwarf = !!DWARF_IDS[m.id];
+    items.push({
+      kind: "body", id: m.id, tier: isDwarf ? 1 : 2, glyph: m.symbol || "✦︎", color: m.color,
+      title: loc, sub: (loc !== m.name ? m.name + " · " : "") + m.a.toFixed(2) + " AU",
+      badge: isDwarf ? t("dwarf", "Dwarf Planet") : t("asteroid", "Asteroid"),
+      keys: [loc, m.name, m.id]
+    });
+  }
+
+  // 4. Comets
+  if (typeof COMETS !== "undefined") {
+    for (const c of COMETS) {
+      const loc = tBody(c.id, c.name);
+      items.push({
+        kind: "body", id: c.id, tier: 2, glyph: "☄︎", color: c.color || "#9AD8FF",
+        title: loc, sub: (loc !== c.name ? c.name + " · " : "") + c.a.toFixed(1) + " AU",
+        badge: t("comet", "Comet"),
+        keys: [loc, c.name, c.id]
+      });
+    }
+  }
+
+  // 5. All 88 IAU Constellations (12 Zodiac + 76 non-Zodiac)
+  const zodiacAbbrs = {};
+  for (const z of ZODIAC_RING) {
+    zodiacAbbrs[z.abbr.toLowerCase()] = z;
+    const loc = tZodiac(z.abbr, z.name);
+    items.push({
+      kind: "zodiac", id: z.abbr, tier: 3, glyph: z.glyph, color: "",
+      title: loc, sub: (loc !== z.name ? z.name + " · " : "") + z.abbr,
+      badge: t("constellation", "Constellation"),
+      keys: [loc, z.name, z.abbr]
+    });
+  }
+  if (typeof ALL_CONSTELLATIONS !== "undefined") {
+    for (const c of ALL_CONSTELLATIONS) {
+      if (zodiacAbbrs[c.id.toLowerCase()]) continue;
+      const loc = (c.names && (c.names[state.lang] || c.names.en)) || c.iau || c.id;
+      const subParts = [];
+      if (c.iau && c.iau !== loc) subParts.push(c.iau);
+      if (c.enAlias && c.enAlias !== loc) subParts.push(c.enAlias);
+      subParts.push(c.id.toUpperCase());
+      items.push({
+        kind: "constellation", id: c.id, tier: 3, glyph: "✧", color: "",
+        title: loc, sub: subParts.join(" · "),
+        badge: t("constellation", "Constellation"),
+        keys: [loc, c.iau || "", c.enAlias || "", (c.names && c.names.en) || "", c.id]
+      });
+    }
+  }
+
+  // 6. 76 Curated Bright Stars
+  for (const s of ECLIPTIC_STARS) {
+    const loc = tStar(s.name, s.bayer);
+    const alias = tStarAlias(s.name);
+    items.push({
+      kind: "star", id: s.id, tier: 3, glyph: "★︎", color: s.color,
+      title: loc, sub: (s.bayer ? s.bayer + " · " : "") + "Mag " + s.mag.toFixed(2),
+      badge: t("catStar", "Star"),
+      keys: [loc, s.name, alias || "", s.bayer || ""]
+    });
+  }
+
+  // 7. 2,267 Real NASA JPL SBDB Swarm Asteroids & TNOs
+  if (typeof SWARM_META !== "undefined") {
+    for (let i = 0; i < SWARM_META.length; i++) {
+      const parts = SWARM_META[i].split("|");
+      const name = parts[0] || "";
+      if (!name) continue;
+      const b = i << 3;
+      const a = SWARM_DATA[b];
+      const famIdx = SWARM_DATA[b + 7] | 0;
+      const famLabel = t(SWARM_FAM_KEYS[famIdx], SWARM_FAM_FALLBACK[famIdx] || "Asteroid");
+      // Extract bare name without leading catalog number for cleaner matching (e.g. "225088 Gonggong" -> "Gonggong")
+      const bare = name.replace(/^\d+\s+/, "");
+      items.push({
+        kind: "swarm", id: i, tier: 4, glyph: "✦︎", color: SWARM_COLORS_DARK[famIdx],
+        title: name, sub: famLabel + " · " + a.toFixed(2) + " AU",
+        badge: famLabel,
+        keys: bare !== name ? [name, bare] : [name]
+      });
+    }
+  }
+
+  // 8. 4,966 Hipparcos Field Stars
+  if (typeof DEEP_STAR_META !== "undefined") {
+    for (let i = 0; i < DEEP_STAR_META.length; i++) {
+      const parts = DEEP_STAR_META[i].split("|");
+      const hip = parts[0] || "";
+      const constId = parts[1] || "";
+      const desig = parts[2] || "";
+      const proper = parts[3] || "";
+      const bayerStr = desig ? (constId ? desig + " " + constId : desig) : "";
+      const locProper = (typeof DEEP_STAR_I18N !== "undefined" && DEEP_STAR_I18N[hip] && DEEP_STAR_I18N[hip][state.lang])
+        ? DEEP_STAR_I18N[hip][state.lang] : "";
+      const title = locProper || proper || bayerStr || ("HIP " + hip);
+      const base = i << 2;
+      const mag = DEEP_STARS[base + 2];
+      const cIdx = DEEP_STARS[base + 3];
+      const col = (typeof DEEP_STAR_PALETTE !== "undefined" && DEEP_STAR_PALETTE[cIdx]) ? DEEP_STAR_PALETTE[cIdx] : "#F4F6FF";
+      const subParts = [];
+      if (bayerStr && bayerStr !== title) subParts.push(bayerStr);
+      if (hip) subParts.push("HIP " + hip);
+      subParts.push("Mag " + mag.toFixed(2));
+      const keys = [];
+      if (locProper) keys.push(locProper);
+      if (proper && proper !== locProper) keys.push(proper);
+      if (bayerStr) keys.push(bayerStr);
+      if (hip) keys.push("HIP " + hip, hip);
+      items.push({
+        kind: "deepstar", id: i, tier: proper || locProper ? 4 : 5, glyph: "★︎", color: col,
+        title, sub: subParts.join(" · "), badge: t("catStar", "Star"),
+        keys
+      });
+    }
+  }
+
+  for (const it of items) {
+    it.normKeys = it.keys.filter(Boolean).map(normSearchStr);
+  }
+  searchIndex = items;
+  searchIndexLang = state.lang;
+  return items;
+}
+
+function querySearchIndex(rawQuery) {
+  const q = normSearchStr((rawQuery || "").trim());
+  const index = buildSearchIndex();
+  if (!q) {
+    // Quick-jump highlights when search box is empty
+    const picks = [
+      ["body", "saturn"], ["submoon", "titan"], ["body", "pluto"],
+      ["body", "halley"], ["star", "star_0"], ["constellation", "Ori"]
+    ];
+    const out = [];
+    for (const [k, id] of picks) {
+      const m = index.find(it => it.kind === k && it.id === id);
+      if (m) out.push(m);
+    }
+    const gong = index.find(it => it.kind === "swarm" && it.title.indexOf("Gonggong") >= 0);
+    if (gong) out.splice(4, 0, gong);
+    return out;
+  }
+  const scored = [];
+  for (let i = 0; i < index.length; i++) {
+    const it = index[i];
+    let best = 0;
+    for (let k = 0; k < it.normKeys.length; k++) {
+      const nk = it.normKeys[k];
+      if (nk === q) { best = Math.max(best, 100); break; }
+      if (nk.startsWith(q)) { best = Math.max(best, 75); }
+      else {
+        const pos = nk.indexOf(q);
+        if (pos > 0) {
+          const prev = nk[pos - 1];
+          best = Math.max(best, (prev === " " || prev === "-" || prev === "/") ? 60 : 35);
+        }
+      }
+    }
+    if (best > 0) {
+      scored.push({ item: it, score: best - it.tier * 4 });
+    }
+  }
+  scored.sort((a, b) => (b.score - a.score) || (a.item.tier - b.item.tier) || a.item.title.localeCompare(b.item.title));
+  return scored.slice(0, 12).map(s => s.item);
+}
+
+function renderSearchResults(rawQuery) {
+  if (!searchResults) return;
+  const q = (rawQuery || "").trim();
+  if (searchClear) searchClear.classList.toggle("visible", q.length > 0);
+  searchMatches = querySearchIndex(q);
+  searchActiveIdx = 0;
+  searchResults.innerHTML = "";
+  const theme = currentTheme();
+  if (!q) {
+    const hint = document.createElement("div");
+    hint.className = "search-hint";
+    hint.textContent = t("searchHint", "Try: Saturn, Titan, Halley, Gonggong, Sirius, Orion");
+    searchResults.appendChild(hint);
+  }
+  if (!searchMatches.length) {
+    const empty = document.createElement("div");
+    empty.className = "search-empty";
+    empty.textContent = t("searchEmpty", "No matching objects");
+    searchResults.appendChild(empty);
+    return;
+  }
+  searchMatches.forEach((it, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "search-item" + (idx === 0 ? " active" : "");
+    btn.dataset.idx = String(idx);
+    const dot = document.createElement("span");
+    dot.className = "search-dot";
+    dot.textContent = it.glyph;
+    dot.style.color = it.color && !theme.isLight ? it.color : theme.accent;
+    const main = document.createElement("span");
+    main.className = "search-main";
+    const titleEl = document.createElement("span");
+    titleEl.className = "search-title";
+    titleEl.textContent = it.title;
+    const subEl = document.createElement("span");
+    subEl.className = "search-sub";
+    subEl.textContent = it.sub || "";
+    main.appendChild(titleEl);
+    if (it.sub) main.appendChild(subEl);
+    const badgeEl = document.createElement("span");
+    badgeEl.className = "search-badge";
+    badgeEl.textContent = it.badge;
+    btn.appendChild(dot);
+    btn.appendChild(main);
+    btn.appendChild(badgeEl);
+    btn.addEventListener("mouseenter", () => setSearchActive(idx));
+    btn.addEventListener("click", () => selectSearchResult(it));
+    searchResults.appendChild(btn);
+  });
+}
+
+function setSearchActive(idx) {
+  if (!searchResults || !searchMatches.length) return;
+  searchActiveIdx = (idx + searchMatches.length) % searchMatches.length;
+  const rows = searchResults.querySelectorAll(".search-item");
+  rows.forEach((r, i) => {
+    const on = i === searchActiveIdx;
+    r.classList.toggle("active", on);
+    if (on) r.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function ensureFullViewIfNeeded() {
+  if (state.view === "inner") {
+    state.view = "full";
+    syncHeaderMode();
+  }
+}
+
+function selectSearchResult(it) {
+  if (!it) return;
+  toggleSearch(false);
+  if (state.menuOpen) toggleMenu(false);
+
+  if (it.kind === "sun" || it.kind === "moon") {
+    startFollow(it.kind, it.id);
+    return;
+  }
+
+  if (it.kind === "submoon") {
+    const sm = PLANET_MOONS.find(m => m.id === it.id);
+    if (sm && sm.parent !== "mars") ensureFullViewIfNeeded();
+    if (sm && sm.parent === "pluto" && !state.showMinors) {
+      state.showMinors = true;
+      document.getElementById("swMinors").classList.toggle("on", true);
+    }
+    if (state.orbitMode !== "true") setOrbitMode("true");
+    startFollow("submoon", it.id);
+    state.targetZoom = idealFollowZoom("submoon", it.id);
+    return;
+  }
+
+  if (it.kind === "body") {
+    const isComet = typeof COMETS !== "undefined" && COMETS.some(c => c.id === it.id);
+    const isMinor = MINOR_BODIES.some(m => m.id === it.id);
+    if (isComet) {
+      state.showComets = true;
+      document.getElementById("swComets").classList.toggle("on", true);
+      if (it.id !== "encke") ensureFullViewIfNeeded();
+    } else if (isMinor) {
+      state.showMinors = true;
+      document.getElementById("swMinors").classList.toggle("on", true);
+      if (it.id !== "bennu" && it.id !== "apophis") ensureFullViewIfNeeded();
+    } else {
+      const pIdx = PLANETS.findIndex(p => p.id === it.id);
+      if (pIdx >= 4) ensureFullViewIfNeeded();
+    }
+    startFollow("body", it.id);
+    requestAnimationFrame(() => updateInspector());
+    return;
+  }
+
+  if (it.kind === "swarm") {
+    const famIdx = SWARM_DATA[(it.id << 3) + 7] | 0;
+    const famKey = SWARM_FAMILIES[famIdx];
+    state.showSwarm = true;
+    if (famKey) {
+      state.swarmFamilies[famKey] = true;
+      const chipMap = { mba: "chipMba", tjn: "chipTjn", hld: "chipHld", nea: "chipNea", tno: "chipTno" };
+      const chipEl = document.getElementById(chipMap[famKey]);
+      if (chipEl) chipEl.classList.add("on");
+    }
+    syncSwarmUI();
+    if (famIdx !== 3) ensureFullViewIfNeeded();
+    startFollow("swarm", it.id);
+    requestAnimationFrame(() => updateInspector());
+    return;
+  }
+
+  if (it.kind === "star") {
+    const st = ECLIPTIC_STARS.find(s => s.id === it.id);
+    if (state.starMode === "off") setStarMode("bright");
+    if (st && state.starMagLimit < st.mag) {
+      state.starMagLimit = Math.min(6.0, Math.ceil(st.mag * 10) / 10);
+      syncStarControlsUI();
+    }
+    state.followTarget = null; state.targetZoom = null;
+    state.panX = 0; state.panY = 0;
+    state.selectedKind = "star";
+    state.selectedId = it.id;
+    updateInspector();
+    requestAnimationFrame(() => updateInspector());
+    return;
+  }
+
+  if (it.kind === "deepstar") {
+    const ds = parseDeepStarMeta(it.id);
+    if (state.starMode !== "full") setStarMode("full");
+    if (ds && state.starMagLimit < ds.mag) {
+      state.starMagLimit = Math.min(6.0, Math.ceil(ds.mag * 10) / 10);
+      syncStarControlsUI();
+    }
+    state.followTarget = null; state.targetZoom = null;
+    state.panX = 0; state.panY = 0;
+    state.selectedKind = "deepstar";
+    state.selectedId = it.id;
+    updateInspector();
+    return;
+  }
+
+  if (it.kind === "zodiac") {
+    if (state.constellationMode === "off") setConstellationMode("zodiac");
+    state.followTarget = null; state.targetZoom = null;
+    state.panX = 0; state.panY = 0;
+    state.selectedKind = "zodiac";
+    state.selectedId = it.id;
+    updateInspector();
+    return;
+  }
+
+  if (it.kind === "constellation") {
+    if (state.constellationMode !== "all") setConstellationMode("all");
+    state.followTarget = null; state.targetZoom = null;
+    state.panX = 0; state.panY = 0;
+    state.selectedKind = "constellation";
+    state.selectedId = it.id;
+    updateInspector();
+    return;
+  }
+}
+
+function toggleSearch(force) {
+  state.searchOpen = typeof force === "boolean" ? force : !state.searchOpen;
+  if (state.searchOpen && state.menuOpen) toggleMenu(false);
+  if (searchPanel) searchPanel.classList.toggle("open", state.searchOpen);
+  if (btnSearch) btnSearch.classList.toggle("active", state.searchOpen);
+  if (state.searchOpen && searchInput) {
+    renderSearchResults(searchInput.value);
+    setTimeout(() => { searchInput.focus(); searchInput.select(); }, 20);
+  }
+}
+
+if (btnSearch) btnSearch.addEventListener("click", () => toggleSearch());
+if (searchClear) searchClear.addEventListener("click", () => {
+  if (searchInput) { searchInput.value = ""; searchInput.focus(); }
+  renderSearchResults("");
+});
+if (searchInput) {
+  searchInput.addEventListener("input", e => renderSearchResults(e.target.value));
+  searchInput.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setSearchActive(searchActiveIdx + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setSearchActive(searchActiveIdx - 1); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (searchMatches[searchActiveIdx]) selectSearchResult(searchMatches[searchActiveIdx]);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      toggleSearch(false);
+    }
+  });
+}
+
+requestAnimationFrame(render);
     return;
   }
   const { w, h } = dims;
@@ -1385,6 +1872,14 @@ function render(now) {
         const prj = project3D(fSunOffX + pv.x3 + off.xAU * fPxPerAU, fSunOffY + pv.y3 + off.yAU * fPxPerAU, fSunOffZ + pv.z3 + off.zAU * fPxPerAU);
         tx = prj.sx; ty = prj.sy; foundT = true;
       }
+    } else if (ft.kind === "swarm" && typeof SWARM_COUNT !== "undefined" && ft.id >= 0 && ft.id < SWARM_COUNT) {
+      const daysSinceJ2000 = toJD(state.simTimeMs) - 2451545.0;
+      const pos = solveSwarmPosAU(ft.id, daysSinceJ2000);
+      const rAU = Math.hypot(pos.xAU, pos.yAU, pos.zAU);
+      const rPx = fRadiusToPx(rAU);
+      const scale = rAU > 1e-6 ? (rPx / rAU) : 0;
+      const prj = project3D(fSunOffX + pos.xAU * scale, fSunOffY + pos.yAU * scale, fSunOffZ + pos.zAU * scale);
+      tx = prj.sx; ty = prj.sy; foundT = true;
     }
     if (foundT) {
       const goalX = -tx, goalY = -ty;
@@ -1806,7 +2301,8 @@ function render(now) {
         ? '500 8.5px "SF Mono", "Menlo", monospace'
         : '500 9px -apple-system, sans-serif';
     for (const c of ALL_CONSTELLATIONS) {
-      const isSelZ = c.z && state.selectedKind === "zodiac" && state.selectedId === c.id.toUpperCase();
+      const isSelZ = (c.z && state.selectedKind === "zodiac" && state.selectedId === c.id.toUpperCase())
+        || (state.selectedKind === "constellation" && state.selectedId === c.id);
       ctx.strokeStyle = isSelZ ? theme.accent : theme.zodiac;
       ctx.lineWidth = isSelZ ? 1.15 : (c.z ? 0.8 : 0.65);
       for (const poly of c.lines) {
@@ -1829,12 +2325,12 @@ function render(now) {
         ctx.stroke();
       }
       // Subtle localized labels for non-zodiac constellations (zodiac has its own ring glyphs)
-      if (!c.z && state.labelMode !== "off") {
+      if (!c.z && (state.labelMode !== "off" || isSelZ)) {
         const lp = skyPoint(c.lbl[0], c.lbl[1]);
         if (lp.visible && lp.x > 16 && lp.x < w - 16 && lp.y > 40 && lp.y < h - 70) {
-          ctx.globalAlpha = (theme.isLight ? 0.36 : 0.28) * lp.depthFade;
+          ctx.globalAlpha = isSelZ ? 0.95 : ((theme.isLight ? 0.36 : 0.28) * lp.depthFade);
           ctx.font = constFont;
-          ctx.fillStyle = theme.zodiac;
+          ctx.fillStyle = isSelZ ? theme.accent : theme.zodiac;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           const cname = (c.names && (c.names[state.lang] || c.names.en)) || c.id;
@@ -2047,14 +2543,17 @@ function render(now) {
 
   // Draw orbits & wakes (Tychonic orbits + true Ptolemaic epicycle trails in Geocentric mode)
   for (const rb of allBodies) {
-    const isMinor = rb.p.kind === "minor" || rb.p.kind === "comet";
+    const isComet = rb.p.kind === "comet";
+    const isMinor = rb.p.kind === "minor" || isComet;
     const isEarth = rb.p.id === "earth";
     const pCol = theme.isLight ? rb.p.lightColor : rb.p.color;
     if (state.showOrbits || rb.isSelected) {
-      ctx.strokeStyle = rb.isSelected ? theme.accent : (isMinor ? theme.minorOrbit : theme.orbit);
-      ctx.globalAlpha = rb.isSelected ? 0.90 : isMinor ? 0.14 : (isEarth ? theme.earthOrbitAlpha : theme.orbitAlpha);
-      ctx.lineWidth = rb.isSelected ? 1.5 : isMinor ? 0.65 : (isEarth ? 1.0 : 0.85);
-      if (isMinor && !rb.isSelected) ctx.setLineDash([3, 4]);
+      const cometOrbCol = theme.isLight ? "#2D6B94" : "#9AD8FF";
+      ctx.strokeStyle = rb.isSelected ? theme.accent : (isComet ? cometOrbCol : isMinor ? theme.minorOrbit : theme.orbit);
+      ctx.globalAlpha = rb.isSelected ? 0.88 : isComet ? 0.22 : isMinor ? 0.14 : (isEarth ? theme.earthOrbitAlpha : theme.orbitAlpha);
+      ctx.lineWidth = rb.isSelected ? (isMinor ? 1.3 : 1.5) : isMinor ? 0.65 : (isEarth ? 1.0 : 0.85);
+      if (isComet) ctx.setLineDash(rb.isSelected ? [2, 4] : [1.5, 4]);
+      else if (isMinor) ctx.setLineDash(rb.isSelected ? [4, 4] : [3, 4]);
       const ox3 = (isGeo && isEarth) ? 0 : sunX3;
       const oy3 = (isGeo && isEarth) ? 0 : sunY3;
       const oz3 = (isGeo && isEarth) ? 0 : sunZ3;
@@ -2543,6 +3042,11 @@ function applyLang(code) {
     const key = el.getAttribute("data-i18n-title");
     if (loc && loc.ui && loc.ui[key] != null) el.setAttribute("title", loc.ui[key]);
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (loc && loc.ui && loc.ui[key] != null) el.setAttribute("placeholder", loc.ui[key]);
+  });
+  if (typeof invalidateSearchIndex === "function") invalidateSearchIndex();
   const sel = document.getElementById("langSelect");
   if (sel && sel.value !== state.lang) sel.value = state.lang;
   applyTheme(state.style, state.appearance);
