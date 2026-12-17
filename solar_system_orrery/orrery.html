@@ -113,11 +113,11 @@
   </div>
   <div class="toggle-row" id="rowComets">
     <span data-i18n="comets">Comets (4)</span>
-    <span class="switch on" id="swComets"></span>
+    <span class="switch" id="swComets"></span>
   </div>
   <div class="toggle-row" id="rowSwarm">
     <span data-i18n="asteroidSwarm">JPL Asteroid Swarm (2.3k)</span>
-    <span class="switch on" id="swSwarm"></span>
+    <span class="switch" id="swSwarm"></span>
   </div>
   <div class="swarm-chips" id="rowSwarmChips">
     <button class="swarm-chip on" id="chipMba"><span class="dot" style="background:#C8BEA8;"></span><span data-i18n="famMba">Main</span></button>
@@ -167,8 +167,8 @@
     <div class="pop-section-label" style="margin-bottom:4px;" data-i18n="stars">Background Stars</div>
     <div class="seg-3">
       <button id="starsOff" data-i18n="off">Off</button>
-      <button id="starsBright" data-i18n="starsBright">Bright</button>
-      <button id="starsFull" class="active" data-i18n="starsFull">Full (5k)</button>
+      <button id="starsBright" class="active" data-i18n="starsBright">Bright</button>
+      <button id="starsFull" data-i18n="starsFull">Full (5k)</button>
     </div>
     <div class="cam-slider-row" id="rowStarMag" style="margin-top:6px;">
       <span class="cam-lbl" data-i18n="starMagLimit">Mag Limit</span>
@@ -179,6 +179,10 @@
   <div class="toggle-row sub" id="rowStarLabels">
     <span data-i18n="starLabels">Star Labels</span>
     <span class="switch" id="swStarLabels"></span>
+  </div>
+  <div class="toggle-row" id="rowMilkyWay">
+    <span data-i18n="milkyWay">Milky Way Band</span>
+    <span class="switch" id="swMilkyWay"></span>
   </div>
   <div class="pop-sep"></div>
   <button class="pop-about-btn" id="btnAbout">
@@ -204,7 +208,7 @@
     </div>
     <div class="about-sec">
       <h3>Stars &amp; 88 IAU Constellations</h3>
-      <p>5,042 naked-eye stars (mag <em>V</em> ≤ 6.0), Bayer/Flamsteed designations, and all 88 IAU constellation figures and multilingual names are derived from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD 3-Clause License; compiling ESA Hipparcos astrometry/B–V colors and IAU data), pre-converted from J2000 equatorial to ecliptic coordinates (<em>ε</em>₀ = 23.4392911°).</p>
+      <p>5,042 naked-eye stars (mag <em>V</em> ≤ 6.0), Bayer/Flamsteed designations, the 5-layer Milky Way band, and all 88 IAU constellation figures and multilingual names are derived from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD 3-Clause License; compiling ESA Hipparcos astrometry/B–V colors and IAU data), pre-converted from J2000 equatorial to ecliptic coordinates (<em>ε</em>₀ = 23.4392911°).</p>
     </div>
     <div class="about-sec">
       <h3>Projection &amp; Scope</h3>

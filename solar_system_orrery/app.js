@@ -125,8 +125,8 @@ const state = {
   frame: initFrame,
   showMinors: qpBool("minors", true),
   showMinorLabels: qpBool("minorLabels", false),
-  showComets: qpBool("comets", true),
-  showSwarm: qpBool("swarm", true),
+  showComets: qpBool("comets", false),
+  showSwarm: qpBool("swarm", false),
   swarmFamilies: { mba: true, tjn: true, hld: true, nea: true, tno: true },
   showOrbits: qpBool("orbits", true),
   labelMode: initLabelMode,
@@ -141,9 +141,10 @@ const state = {
   starMode: (function() {
     const v = (urlParams.get("stars") || "").toLowerCase();
     if (v === "0" || v === "false" || v === "off") return "off";
-    if (v === "bright" || v === "76") return "bright";
-    return "full";
+    if (v === "full" || v === "5k" || v === "all") return "full";
+    return "bright";
   })(),
+  showMilkyWay: qpBool("mw", false),
   starMagLimit: (function() {
     const v = Number(urlParams.get("starMag"));
     return (urlParams.has("starMag") && !isNaN(v)) ? Math.max(2.5, Math.min(6.0, Math.round(v * 10) / 10)) : 5.5;
@@ -842,6 +843,8 @@ document.getElementById("starsBright").addEventListener("click", () => setStarMo
 document.getElementById("starsFull").addEventListener("click", () => setStarMode("full"));
 setStarMode(state.starMode);
 bindSwitch("rowStarLabels", "swStarLabels", "showStarLabels");
+bindSwitch("rowMilkyWay", "swMilkyWay", "showMilkyWay");
+document.getElementById("swMilkyWay").classList.toggle("on", state.showMilkyWay);
 function setPlanetShading(mode) {
   state.planetShading = mode;
   document.getElementById("shAuto").classList.toggle("active", mode === "auto");
@@ -1400,6 +1403,28 @@ function render(now) {
 
   // Real J2000 catalog stars (tappable, softly dimmed)
   renderedStars = [];
+  // Real 5-layer Milky Way galactic contour (evenodd fill preserves Great Rift dust lanes)
+  if (state.showMilkyWay && typeof MILKY_WAY !== "undefined") {
+    ctx.fillStyle = theme.isLight
+      ? (theme.style === "atlas" ? "rgba(110, 90, 62, 0.055)" : "rgba(70, 82, 102, 0.045)")
+      : (theme.style === "brass" ? "rgba(218, 204, 178, 0.042)" : "rgba(175, 204, 244, 0.046)");
+    ctx.globalAlpha = 1;
+    for (let li = 0; li < MILKY_WAY.length; li++) {
+      const rings = MILKY_WAY[li];
+      ctx.beginPath();
+      for (let ri = 0; ri < rings.length; ri++) {
+        const flat = rings[ri];
+        for (let pi = 0; pi < flat.length; pi += 2) {
+          const pt = skyPoint(flat[pi], flat[pi + 1]);
+          if (pi === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+      }
+      ctx.fill("evenodd");
+    }
+  }
+
   // Deep Hipparcos mag <= 6.0 field stars (fast typed-array loop; zero-GC hit cache)
   if (state.starMode === "full" && typeof DEEP_STARS !== "undefined") {
     const skyR = Math.max(w, h) * 0.68;
@@ -1447,10 +1472,10 @@ function render(now) {
       const col = isLight ? lightInk : DEEP_STAR_PALETTE[DEEP_STARS[j + 3]];
       if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
       const baseA = isLight
-        ? Math.max(0.06, Math.min(0.34, 0.44 - mag * 0.065))
-        : Math.max(0.08, Math.min(0.48, 0.58 - mag * 0.078));
+        ? Math.max(0.14, Math.min(0.56, 0.68 - mag * 0.09))
+        : Math.max(0.20, Math.min(0.84, 0.96 - mag * 0.125));
       ctx.globalAlpha = (i === selDeepIdx ? 1.0 : baseA * depthFade);
-      const sz = i === selDeepIdx ? 2.4 : (mag < 3.2 ? 1.7 : mag < 4.5 ? 1.3 : 1.0);
+      const sz = i === selDeepIdx ? 2.6 : (mag < 3.0 ? 2.2 : mag < 4.2 ? 1.7 : mag < 5.2 ? 1.35 : 1.1);
       ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
     }
     // Highlight & label ONLY the currently selected field star (never flood sky with faint labels)

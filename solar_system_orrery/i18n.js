@@ -112,7 +112,8 @@ window.ORRERY_I18N = {
       "famTjn": "Trojans",
       "famHld": "Hildas",
       "famNea": "NEAs",
-      "famTno": "TNOs"
+      "famTno": "TNOs",
+      "milkyWay": "Milky Way Band"
     },
     "months": [
       "JAN",
@@ -348,7 +349,8 @@ window.ORRERY_I18N = {
       "famTjn": "Trojaner",
       "famHld": "Hildas",
       "famNea": "NEAs",
-      "famTno": "TNOs"
+      "famTno": "TNOs",
+      "milkyWay": "Milchstraße"
     },
     "months": [
       "JAN",
@@ -665,7 +667,8 @@ window.ORRERY_I18N = {
       "famTjn": "Troyanos",
       "famHld": "Hildas",
       "famNea": "NEAs",
-      "famTno": "TNOs"
+      "famTno": "TNOs",
+      "milkyWay": "Vía Láctea"
     },
     "months": [
       "ENE",
@@ -986,7 +989,8 @@ window.ORRERY_I18N = {
       "famTjn": "Troyens",
       "famHld": "Hildas",
       "famNea": "Géocroiseurs",
-      "famTno": "TNO"
+      "famTno": "TNO",
+      "milkyWay": "Voie lactée"
     },
     "months": [
       "JAN",
@@ -1303,7 +1307,8 @@ window.ORRERY_I18N = {
       "famTjn": "Троянцы",
       "famHld": "Хильды",
       "famNea": "АСЗ",
-      "famTno": "ТНО"
+      "famTno": "ТНО",
+      "milkyWay": "Млечный Путь"
     },
     "months": [
       "ЯНВ",
@@ -1689,7 +1694,8 @@ window.ORRERY_I18N = {
       "famTjn": "طروادة",
       "famHld": "هيلدا",
       "famNea": "قريبة",
-      "famTno": "كايبر"
+      "famTno": "كايبر",
+      "milkyWay": "درب التبانة"
     },
     "months": [
       "يناير",
@@ -2074,7 +2080,8 @@ window.ORRERY_I18N = {
       "famTjn": "特洛伊",
       "famHld": "希爾達",
       "famNea": "近地",
-      "famTno": "柯伊伯帶"
+      "famTno": "柯伊伯帶",
+      "milkyWay": "銀河帶"
     },
     "months": [
       "1月",
@@ -2462,7 +2469,8 @@ window.ORRERY_I18N = {
       "famTjn": "トロヤ群",
       "famHld": "ヒルダ群",
       "famNea": "地球近傍",
-      "famTno": "TNO"
+      "famTno": "TNO",
+      "milkyWay": "天の川"
     },
     "months": [
       "1月",
@@ -2850,7 +2858,8 @@ window.ORRERY_I18N = {
       "famTjn": "트로이군",
       "famHld": "힐다군",
       "famNea": "근지구",
-      "famTno": "해왕성외"
+      "famTno": "해왕성외",
+      "milkyWay": "은하수"
     },
     "months": [
       "1월",
@@ -3237,7 +3246,8 @@ window.ORRERY_I18N = {
       "famTjn": "Troiani",
       "famHld": "Hildae",
       "famNea": "Propinqui",
-      "famTno": "Trans-Nept."
+      "famTno": "Trans-Nept.",
+      "milkyWay": "Via Lactea"
     },
     "months": [
       "IAN",
@@ -3559,7 +3569,8 @@ window.ORRERY_I18N = {
       "famTjn": "Τρῶες",
       "famHld": "Χίλντα",
       "famNea": "Γεωπλησίον",
-      "famTno": "ΤΝΟ"
+      "famTno": "ΤΝΟ",
+      "milkyWay": "Γαλαξίας"
     },
     "months": [
       "ΙΑΝ",
