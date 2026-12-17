@@ -2231,12 +2231,13 @@ function render(now) {
       if (i === selSwarm) { selSwX = sx; selSwY = sy; }
       const col = pal[famIdx];
       if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
-      const tRing = Math.max(0, Math.min(1, (rPx - 36) / 260));
+      const tRing = Math.max(0, Math.min(1, (rPx - 36) / 480));
+      const tEase = Math.pow(tRing, 0.85);
       const baseAlpha = theme.isLight
-        ? ((famIdx === 0 ? 0.16 : 0.20) + 0.18 * tRing)
-        : ((famIdx === 0 ? 0.18 : 0.22) + 0.22 * tRing);
+        ? ((famIdx === 0 ? 0.18 : 0.22) + 0.44 * tEase)
+        : ((famIdx === 0 ? 0.20 : 0.24) + 0.54 * tEase);
       ctx.globalAlpha = i === selSwarm ? 1.0 : baseAlpha;
-      const sz = i === selSwarm ? 2.6 : ((famIdx === 0 ? 0.65 : 0.75) + (famIdx === 0 ? 0.65 : 0.70) * tRing);
+      const sz = i === selSwarm ? 2.8 : ((famIdx === 0 ? 0.68 : 0.78) + (famIdx === 0 ? 0.92 : 0.92) * tEase);
       ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
     }
     // Highlight tapped swarm asteroid with its full 3D Keplerian orbit & label
@@ -2610,13 +2611,14 @@ function render(now) {
       }
     }
     const trueFloor = rb.p.kind === "planet"
-      ? 1.3
+      ? 1.5
       : (rb.p.id === "pluto" || rb.p.id === "eris" || rb.p.id === "ceres" || rb.p.id === "haumea" || rb.p.id === "makemake" || rb.p.id === "sedna")
-        ? 1.0
-        : 0.7;
-    const pr = useTrueSizes
+        ? 1.3
+        : 1.1;
+    const rawPr = useTrueSizes
       ? Math.max(trueFloor, (PHYS_RADIUS_AU[rb.p.id] || 0.000002) * pxPerAU)
       : (rb.p.radiusPx[state.view] * (isMinor ? 0.9 : 0.82) * zoomScale);
+    const pr = rb.isSelected ? Math.max(rawPr, 1.8) : rawPr;
 
     const subMoons = collectParentSubMoons(rb, pr);
     for (const sm of subMoons) if (sm.depth < rb.depth) drawSubMoonDot(sm);

@@ -1,4 +1,4 @@
-const CACHE_NAME = "orrery-offline-v26";
+const CACHE_NAME = "orrery-offline-v27";
 const PRECACHE_URLS = ["./orrery.html", "./style.css", "./i18n.js", "./catalog.js", "./stars.js", "./asteroids.js", "./ephemeris.js", "./app.js", "./manifest.json", "./icon.png", "./icon-192.png"];
 
 self.addEventListener("install", event => {
