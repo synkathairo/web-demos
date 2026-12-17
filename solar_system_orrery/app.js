@@ -131,7 +131,12 @@ const state = {
   showOrbits: qpBool("orbits", true),
   labelMode: initLabelMode,
   showTrails: qpBool("trails", true),
-  showCompassRing: qpBool("ring", true),
+  ringMode: (() => {
+    const r = (urlParams.get("ring") || "").toLowerCase();
+    if (r === "0" || r === "false" || r === "off") return "off";
+    if (r === "sky") return "sky";
+    return "planetary";
+  })(),
   showZodiac: qpBool("zodiac", true),
   constellationMode: (function() {
     const v = (urlParams.get("constellations") || "").toLowerCase();
@@ -146,6 +151,10 @@ const state = {
     return "bright";
   })(),
   showMilkyWay: qpBool("mw", false),
+  skyProj: (() => {
+    const p = (urlParams.get("skyProj") || "").toLowerCase();
+    return (p === "equid" || p === "ortho") ? p : "stereo";
+  })(),
   fullGlobe: qpBool("fullGlobe", true),
   skyBright: (function() {
     const v = Number(urlParams.get("skyBright"));
@@ -168,7 +177,7 @@ const state = {
   zoom: 1.0,
   panX: 0,
   panY: 0,
-  tiltDeg: urlParams.has("tilt") && !isNaN(Number(urlParams.get("tilt"))) ? Math.max(0, Math.min(90, Math.round(Number(urlParams.get("tilt"))))) : 0,
+  tiltDeg: urlParams.has("tilt") && !isNaN(Number(urlParams.get("tilt"))) ? Math.max(0, Math.min(180, Math.round(Number(urlParams.get("tilt"))))) : 0,
   yawDeg: urlParams.has("yaw") && !isNaN(Number(urlParams.get("yaw"))) ? ((Math.round(Number(urlParams.get("yaw"))) % 360) + 360) % 360 : 0
 };
 
@@ -358,25 +367,11 @@ window.addEventListener("resize", syncCanvasSize);
 syncCanvasSize();
 
 const activePointers = new Map();
-function zoomAt(factor, clientX, clientY) {
+function zoomAt(factor) {
   const oldZoom = state.zoom;
   const newZoom = Math.max(minZoomForMode(), Math.min(maxZoomForMode(), oldZoom * factor));
-  const k = newZoom / oldZoom;
-  if (k === 1) return;
+  if (newZoom === oldZoom) return;
   state.targetZoom = null;
-  if (state.followTarget) {
-    state.zoom = newZoom;
-    return;
-  }
-  const rect = canvas.getBoundingClientRect();
-  const mx = clientX - rect.left;
-  const my = clientY - rect.top;
-  const baseCx = rect.width * 0.5;
-  const baseCy = rect.height * 0.46;
-  const cx0 = baseCx + state.panX;
-  const cy0 = baseCy + state.panY;
-  state.panX = (mx - (mx - cx0) * k) - baseCx;
-  state.panY = (my - (my - cy0) * k) - baseCy;
   state.zoom = newZoom;
 }
 
@@ -391,8 +386,7 @@ canvas.addEventListener("pointerdown", e => {
   canvas.setPointerCapture(e.pointerId);
   activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (activePointers.size === 1) {
-    const isOrbit = e.shiftKey || e.button === 2;
-    dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY, tilt: state.tiltDeg, yaw: state.yawDeg, isOrbit };
+    dragStart = { x: e.clientX, y: e.clientY, tilt: state.tiltDeg, yaw: state.yawDeg };
     movedEnough = false;
   } else {
     lastPinchDist = null;
@@ -408,17 +402,9 @@ canvas.addEventListener("pointermove", e => {
     const dy = e.clientY - dragStart.y;
     if (Math.hypot(dx, dy) > 6) {
       movedEnough = true;
-      if (!dragStart.isOrbit && state.followTarget) {
-        state.followTarget = null;
-        state.targetZoom = null;
-        updateInspector();
-      }
     }
-    if (dragStart.isOrbit) {
+    if (movedEnough) {
       setCamera(dragStart.tilt + dy * 0.35, dragStart.yaw + dx * 0.45);
-    } else {
-      state.panX = dragStart.panX + dx;
-      state.panY = dragStart.panY + dy;
     }
   } else if (activePointers.size === 2) {
     movedEnough = true;
@@ -750,7 +736,7 @@ document.getElementById("frameHelio").addEventListener("click", () => setFrame("
 document.getElementById("frameGeo").addEventListener("click", () => setFrame("geo"));
 setFrame(state.frame);
 function setCamera(tilt, yaw) {
-  state.tiltDeg = Math.max(0, Math.min(90, Math.round(tilt)));
+  state.tiltDeg = Math.max(0, Math.min(180, Math.round(tilt)));
   state.yawDeg = ((Math.round(yaw) % 360) + 360) % 360;
   document.getElementById("tiltSlider").value = String(state.tiltDeg);
   document.getElementById("tiltVal").textContent = state.tiltDeg + "°";
@@ -809,7 +795,16 @@ document.getElementById("lblOff").addEventListener("click", () => setLabelMode("
 setLabelMode(state.labelMode);
 bindSwitch("rowOrbits", "swOrbits", "showOrbits");
 bindSwitch("rowTrails", "swTrails", "showTrails");
-bindSwitch("rowCompassRing", "swCompassRing", "showCompassRing");
+function setRingMode(mode) {
+  state.ringMode = (mode === "off" || mode === "sky") ? mode : "planetary";
+  document.getElementById("ringOff").classList.toggle("active", state.ringMode === "off");
+  document.getElementById("ringPlanetary").classList.toggle("active", state.ringMode === "planetary");
+  document.getElementById("ringSky").classList.toggle("active", state.ringMode === "sky");
+}
+document.getElementById("ringOff").addEventListener("click", () => setRingMode("off"));
+document.getElementById("ringPlanetary").addEventListener("click", () => setRingMode("planetary"));
+document.getElementById("ringSky").addEventListener("click", () => setRingMode("sky"));
+setRingMode(state.ringMode);
 bindSwitch("rowZodiac", "swZodiac", "showZodiac");
 function setConstellationMode(mode) {
   state.constellationMode = (mode === "zodiac" || mode === "all") ? mode : "off";
@@ -878,8 +873,20 @@ syncSkyBrightUI();
 bindSwitch("rowStarLabels", "swStarLabels", "showStarLabels");
 bindSwitch("rowMilkyWay", "swMilkyWay", "showMilkyWay");
 document.getElementById("swMilkyWay").classList.toggle("on", state.showMilkyWay);
+function setSkyProj(proj) {
+  state.skyProj = (proj === "equid" || proj === "ortho") ? proj : "stereo";
+  document.getElementById("projStereo").classList.toggle("active", state.skyProj === "stereo");
+  document.getElementById("projEquid").classList.toggle("active", state.skyProj === "equid");
+  document.getElementById("projOrtho").classList.toggle("active", state.skyProj === "ortho");
+  const fgRow = document.getElementById("rowFullGlobe");
+  if (fgRow) fgRow.classList.toggle("show", state.skyProj === "ortho");
+}
+document.getElementById("projStereo").addEventListener("click", () => setSkyProj("stereo"));
+document.getElementById("projEquid").addEventListener("click", () => setSkyProj("equid"));
+document.getElementById("projOrtho").addEventListener("click", () => setSkyProj("ortho"));
 bindSwitch("rowFullGlobe", "swFullGlobe", "fullGlobe");
 document.getElementById("swFullGlobe").classList.toggle("on", state.fullGlobe);
+setSkyProj(state.skyProj);
 function setPlanetShading(mode) {
   state.planetShading = mode;
   document.getElementById("shAuto").classList.toggle("active", mode === "auto");
@@ -894,7 +901,7 @@ document.getElementById("swMinors").classList.toggle("on", state.showMinors);
 document.getElementById("swMinorLabels").classList.toggle("on", state.showMinorLabels);
 document.getElementById("swOrbits").classList.toggle("on", state.showOrbits);
 document.getElementById("swTrails").classList.toggle("on", state.showTrails);
-document.getElementById("swCompassRing").classList.toggle("on", state.showCompassRing);
+
 document.getElementById("swZodiac").classList.toggle("on", state.showZodiac);
 
 document.getElementById("swStarLabels").classList.toggle("on", state.showStarLabels);
@@ -944,7 +951,7 @@ document.getElementById("rowTrueSizes").addEventListener("click", () => {
   syncHeaderMode();
 });
 document.getElementById("btnFollow").addEventListener("click", () => {
-  if (!state.selectedKind || !state.selectedId) return;
+  if (!state.selectedKind || state.selectedId === null || state.selectedId === undefined) return;
   const isSame = state.followTarget && state.followTarget.kind === state.selectedKind && state.followTarget.id === state.selectedId;
   if (isSame) {
     state.followTarget = null;
@@ -1443,6 +1450,11 @@ function render(now) {
       state.followTarget = null;
       state.targetZoom = null;
     }
+  } else if (state.panX !== 0 || state.panY !== 0) {
+    state.panX *= 0.76;
+    state.panY *= 0.76;
+    if (Math.abs(state.panX) < 0.25) state.panX = 0;
+    if (Math.abs(state.panY) < 0.25) state.panY = 0;
   }
 
   const cx = w * 0.5 + state.panX;
@@ -1458,147 +1470,297 @@ function render(now) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
-  const is3D = state.tiltDeg !== 0 || state.yawDeg !== 0;
-  function skyPoint(lonRad, latDeg) {
-    if (!is3D) {
-      const dist = ((latDeg + 90) / 90) * compR;
-      return { x: cx + Math.cos(lonRad) * dist, y: cy - Math.sin(lonRad) * dist, depth: -1, depthFade: 1, visible: true };
+  // Viewport-locked infinite 3D celestial sphere (Stereographic | Azimuthal Equidistant | Orthographic)
+  const skyCx = w * 0.5;
+  const skyCy = h * 0.46;
+  const skyYaw = state.yawDeg * DEG2RAD;
+  const skyTilt = state.tiltDeg * DEG2RAD;
+  const skyCosY = Math.cos(skyYaw), skySinY = Math.sin(skyYaw);
+  const skyCosT = Math.cos(skyTilt), skySinT = Math.sin(skyTilt);
+  const skyCornerR = Math.hypot(w * 0.5, h * 0.54);
+  const skyHemiR = Math.min(w, h) * 0.46;
+  const skyEquidHemiR = Math.max(skyHemiR, skyCornerR * 0.56); // guarantees 2R (antipode) stays past all 4 corners
+  const skyOrthoR = skyCornerR * 1.04;
+  const skyProjMode = state.skyProj;
+  const skyJumpLim = Math.max(w, h) * 0.72;
+
+  function projectSkyUnit(ux, uy, uz) {
+    const rx = ux * skyCosY + uy * skySinY;
+    const ry = -ux * skySinY + uy * skyCosY;
+    const py = ry * skyCosT + uz * skySinT;
+    const rz = -ry * skySinT + uz * skyCosT;
+    if (skyProjMode === "stereo") {
+      if (rz > 0.95) return { x: skyCx, y: skyCy, depth: rz, depthFade: 0, visible: false };
+      const k = skyHemiR / (1 - rz);
+      const fade = rz <= 0 ? 1.0 : Math.max(0.45, 1.0 - rz * 0.55);
+      return { x: skyCx + rx * k, y: skyCy - py * k, depth: rz, depthFade: fade, visible: true };
     }
-    const lat = latDeg * DEG2RAD;
-    const skyR = Math.max(w, h) * 0.68;
-    const prj = project3D(Math.cos(lat) * Math.cos(lonRad) * skyR, Math.cos(lat) * Math.sin(lonRad) * skyR, Math.sin(lat) * skyR);
+    if (skyProjMode === "equid") {
+      const theta = Math.acos(Math.max(-1, Math.min(1, -rz)));
+      if (theta > 3.04) return { x: skyCx, y: skyCy, depth: rz, depthFade: 0, visible: false };
+      const horiz = Math.hypot(rx, py);
+      const r = (theta / (Math.PI * 0.5)) * skyEquidHemiR;
+      const sx = horiz > 1e-6 ? (rx / horiz) * r : 0;
+      const sy = horiz > 1e-6 ? -(py / horiz) * r : 0;
+      const fade = rz <= 0 ? 1.0 : Math.max(0.45, 1.0 - rz * 0.55);
+      return { x: skyCx + sx, y: skyCy + sy, depth: rz, depthFade: fade, visible: true };
+    }
+    const sx = rx * skyOrthoR;
+    const sy = -py * skyOrthoR;
+    const depth = rz * skyOrthoR;
     if (!state.fullGlobe) {
-      // Background sky behind the Solar System (depth <= 0): un-mirrored Earth-sky orientation
-      if (prj.depth > 0) return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade: 0, visible: false };
-      const limb = Math.min(1.0, -prj.depth / (skyR * 0.14));
-      return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade: 0.25 + 0.75 * limb, visible: true };
+      if (rz > 0) return { x: skyCx + sx, y: skyCy + sy, depth, depthFade: 0, visible: false };
+      const limb = Math.min(1.0, -rz / 0.14);
+      return { x: skyCx + sx, y: skyCy + sy, depth, depthFade: 0.25 + 0.75 * limb, visible: true };
     }
-    const depthFade = prj.depth >= 0 ? 1.0 : Math.max(0.22, 1 + (prj.depth / skyR) * 0.78);
-    return { x: cx + prj.sx, y: cy + prj.sy, depth: prj.depth, depthFade, visible: true };
+    const depthFade = rz >= 0 ? 1.0 : Math.max(0.24, 1 + rz * 0.76);
+    return { x: skyCx + sx, y: skyCy + sy, depth, depthFade, visible: true };
+  }
+
+  function skyPoint(lonRad, latDeg) {
+    const lat = latDeg * DEG2RAD;
+    const cosL = Math.cos(lat);
+    return projectSkyUnit(cosL * Math.cos(lonRad), cosL * Math.sin(lonRad), Math.sin(lat));
   }
 
   // Real J2000 catalog stars (tappable, softly dimmed)
   renderedStars = [];
   // Real 5-layer Milky Way galactic contour (evenodd fill preserves Great Rift dust lanes)
   if (state.showMilkyWay && typeof MILKY_WAY !== "undefined") {
-    ctx.fillStyle = theme.isLight
+    const mwBaseFill = theme.isLight
       ? (theme.style === "atlas" ? "rgba(110, 90, 62, 0.055)" : "rgba(70, 82, 102, 0.045)")
       : (theme.style === "brass" ? "rgba(218, 204, 178, 0.042)" : "rgba(175, 204, 244, 0.046)");
-    ctx.globalAlpha = Math.min(1, (state.skyBright / 100));
-    const clipBack = is3D && !state.fullGlobe;
-    for (let li = 0; li < MILKY_WAY.length; li++) {
-      const rings = MILKY_WAY[li];
-      ctx.beginPath();
-      for (let ri = 0; ri < rings.length; ri++) {
-        const flat = rings[ri];
-        if (!clipBack) {
-          for (let pi = 0; pi < flat.length; pi += 2) {
-            const pt = skyPoint(flat[pi], flat[pi + 1]);
-            if (pi === 0) ctx.moveTo(pt.x, pt.y);
-            else ctx.lineTo(pt.x, pt.y);
+    const mwAlpha = Math.min(1, (state.skyBright / 100));
+
+    // North & South Galactic Poles (J2000 ecliptic: lon=180.02°, lat=+29.81° and antipode)
+    // Guaranteed 90° outside all 5 Milky Way layers; used to guarantee zero antipode parity inversion
+    const ngpLon = 180.023 * DEG2RAD, ngpLat = 29.811 * DEG2RAD;
+    const ngpU = [Math.cos(ngpLat) * Math.cos(ngpLon), Math.cos(ngpLat) * Math.sin(ngpLon), Math.sin(ngpLat)];
+    const sgpU = [-ngpU[0], -ngpU[1], -ngpU[2]];
+    function pointInPolysParity(px, py, polys) {
+      let inside = false;
+      for (let p = 0; p < polys.length; p++) {
+        const poly = polys[p];
+        const len = poly.length;
+        for (let i = 0, j = len - 1; i < len; j = i++) {
+          const xi = poly[i].x, yi = poly[i].y, xj = poly[j].x, yj = poly[j].y;
+          if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+            inside = !inside;
           }
-          ctx.closePath();
-        } else {
-          // Curved-limb 3D clip against depth <= 0: closes horizon crossings along the skyR limb arc
-          const skyR = Math.max(w, h) * 0.68;
+        }
+      }
+      return inside;
+    }
+
+    function drawOrthoMilkyWayHemisphere(signBack, alphaMul) {
+      ctx.fillStyle = mwBaseFill;
+      ctx.globalAlpha = mwAlpha * alphaMul;
+      // Pick whichever Galactic Pole lies inside this hemisphere (signBack ? rz <= 0 : rz >= 0)
+      const pN = projectSkyUnit(ngpU[0], ngpU[1], ngpU[2]);
+      const pS = projectSkyUnit(sgpU[0], sgpU[1], sgpU[2]);
+      const rzN = (-(-ngpU[0] * skySinY + ngpU[1] * skyCosY) * skySinT + ngpU[2] * skyCosT);
+      const refPole = (signBack ? (rzN <= 0) : (rzN >= 0)) ? pN : pS;
+
+      for (let li = 0; li < MILKY_WAY.length; li++) {
+        const rings = MILKY_WAY[li];
+        const polys = [];
+        for (let ri = 0; ri < rings.length; ri++) {
+          const flat = rings[ri];
           const raw = [];
-          for (let pi = 0; pi < flat.length; pi += 2) raw.push(skyPoint(flat[pi], flat[pi + 1]));
+          for (let pi = 0; pi < flat.length; pi += 2) {
+            const lat = flat[pi + 1] * DEG2RAD, cosL = Math.cos(lat);
+            const ux = cosL * Math.cos(flat[pi]), uy = cosL * Math.sin(flat[pi]), uz = Math.sin(lat);
+            const rx = ux * skyCosY + uy * skySinY;
+            const ry = -ux * skySinY + uy * skyCosY;
+            const py = ry * skyCosT + uz * skySinT;
+            const rz = -ry * skySinT + uz * skyCosT;
+            raw.push({ x: skyCx + rx * skyOrthoR, y: skyCy - py * skyOrthoR, d: signBack ? rz : -rz });
+          }
           const out = [];
           const n = raw.length;
           function pushLimbArc(p1, p2) {
-            const a1 = Math.atan2(p1.y - cy, p1.x - cx);
-            const a2 = Math.atan2(p2.y - cy, p2.x - cx);
+            const a1 = Math.atan2(p1.y - skyCy, p1.x - skyCx);
+            const a2 = Math.atan2(p2.y - skyCy, p2.x - skyCx);
             let da = a2 - a1;
             if (da > Math.PI) da -= Math.PI * 2;
             else if (da < -Math.PI) da += Math.PI * 2;
             const steps = Math.max(2, Math.ceil(Math.abs(da) / 0.14));
             for (let s = 1; s < steps; s++) {
               const ang = a1 + (da * s) / steps;
-              out.push({ x: cx + Math.cos(ang) * skyR, y: cy + Math.sin(ang) * skyR });
+              out.push({ x: skyCx + Math.cos(ang) * skyOrthoR, y: skyCy + Math.sin(ang) * skyOrthoR });
             }
           }
-          let pendingExit = null;
-          let firstExit = null;
-          let firstEnter = null;
+          let pendingExit = null, firstExit = null, firstEnter = null;
           for (let i = 0; i < n; i++) {
             const a = raw[i], b = raw[(i + 1) % n];
-            const inA = a.depth <= 0, inB = b.depth <= 0;
+            const inA = a.d <= 0, inB = b.d <= 0;
             if (inA && inB) {
               out.push(b);
             } else if (inA && !inB) {
-              const f = a.depth / (a.depth - b.depth);
-              const px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f;
-              const pe = { x: px, y: py };
-              out.push(pe);
-              pendingExit = pe;
+              const f = a.d / (a.d - b.d);
+              const pe = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+              out.push(pe); pendingExit = pe;
               if (!firstExit && !firstEnter) firstExit = pe;
             } else if (!inA && inB) {
-              const f = a.depth / (a.depth - b.depth);
-              const px = a.x + (b.x - a.x) * f, py = a.y + (b.y - a.y) * f;
-              const pen = { x: px, y: py };
-              if (pendingExit) {
-                pushLimbArc(pendingExit, pen);
-                pendingExit = null;
-              } else if (!firstEnter) {
-                firstEnter = pen;
-              }
-              out.push(pen);
-              out.push(b);
+              const f = a.d / (a.d - b.d);
+              const pen = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+              if (pendingExit) { pushLimbArc(pendingExit, pen); pendingExit = null; }
+              else if (!firstEnter) { firstEnter = pen; }
+              out.push(pen); out.push(b);
             }
           }
           if (pendingExit && firstEnter) pushLimbArc(pendingExit, firstEnter);
-          if (out.length >= 3) {
-            ctx.moveTo(out[0].x, out[0].y);
-            for (let oi = 1; oi < out.length; oi++) ctx.lineTo(out[oi].x, out[oi].y);
-            ctx.closePath();
-          }
+          if (out.length >= 3) polys.push(out);
         }
+        ctx.beginPath();
+        for (let p = 0; p < polys.length; p++) {
+          const out = polys[p];
+          ctx.moveTo(out[0].x, out[0].y);
+          for (let oi = 1; oi < out.length; oi++) ctx.lineTo(out[oi].x, out[oi].y);
+          ctx.closePath();
+        }
+        if (pointInPolysParity(refPole.x, refPole.y, polys)) {
+          ctx.arc(skyCx, skyCy, skyOrthoR, 0, Math.PI * 2);
+        }
+        ctx.fill("evenodd");
       }
-      ctx.fill("evenodd");
+    }
+
+    if (skyProjMode === "ortho") {
+      drawOrthoMilkyWayHemisphere(true, 1.0);
+      if (state.fullGlobe) drawOrthoMilkyWayHemisphere(false, 0.72);
+    } else {
+      const maxRz = skyProjMode === "stereo" ? 0.93 : 0.985;
+      const clipR = skyProjMode === "stereo"
+        ? (skyHemiR * Math.sqrt(1 - maxRz * maxRz) / (1 - maxRz))
+        : ((Math.acos(-maxRz) / (Math.PI * 0.5)) * skyEquidHemiR);
+      const rzN = -(-ngpU[0] * skySinY + ngpU[1] * skyCosY) * skySinT + ngpU[2] * skyCosT;
+      const refPole = rzN <= 0 ? projectSkyUnit(ngpU[0], ngpU[1], ngpU[2]) : projectSkyUnit(sgpU[0], sgpU[1], sgpU[2]);
+      ctx.fillStyle = mwBaseFill;
+      ctx.globalAlpha = mwAlpha;
+      for (let li = 0; li < MILKY_WAY.length; li++) {
+        const rings = MILKY_WAY[li];
+        const polys = [];
+        for (let ri = 0; ri < rings.length; ri++) {
+          const flat = rings[ri];
+          const raw = [];
+          for (let pi = 0; pi < flat.length; pi += 2) {
+            const lat = flat[pi + 1] * DEG2RAD, cosL = Math.cos(lat);
+            const ux = cosL * Math.cos(flat[pi]), uy = cosL * Math.sin(flat[pi]), uz = Math.sin(lat);
+            const rx = ux * skyCosY + uy * skySinY;
+            const ry = -ux * skySinY + uy * skyCosY;
+            const py = ry * skyCosT + uz * skySinT;
+            const rz = -ry * skySinT + uz * skyCosT;
+            const clampedRz = Math.min(maxRz, rz);
+            let px, py2;
+            if (skyProjMode === "stereo") {
+              const k = skyHemiR / (1 - clampedRz);
+              px = skyCx + rx * k; py2 = skyCy - py * k;
+            } else {
+              const th = Math.acos(Math.max(-1, Math.min(1, -clampedRz)));
+              const h2 = Math.hypot(rx, py);
+              const r = (th / (Math.PI * 0.5)) * skyEquidHemiR;
+              px = skyCx + (h2 > 1e-6 ? (rx / h2) * r : 0);
+              py2 = skyCy - (h2 > 1e-6 ? (py / h2) * r : 0);
+            }
+            raw.push({ x: px, y: py2, d: rz - maxRz });
+          }
+          const out = [];
+          const n = raw.length;
+          function pushOuterArc(p1, p2) {
+            const a1 = Math.atan2(p1.y - skyCy, p1.x - skyCx);
+            const a2 = Math.atan2(p2.y - skyCy, p2.x - skyCx);
+            let da = a2 - a1;
+            if (da > Math.PI) da -= Math.PI * 2;
+            else if (da < -Math.PI) da += Math.PI * 2;
+            const steps = Math.max(2, Math.ceil(Math.abs(da) / 0.14));
+            for (let s = 1; s < steps; s++) {
+              const ang = a1 + (da * s) / steps;
+              out.push({ x: skyCx + Math.cos(ang) * clipR, y: skyCy + Math.sin(ang) * clipR });
+            }
+          }
+          let pendingExit = null, firstExit = null, firstEnter = null;
+          for (let i = 0; i < n; i++) {
+            const a = raw[i], b = raw[(i + 1) % n];
+            const inA = a.d <= 0, inB = b.d <= 0;
+            if (inA && inB) {
+              out.push(b);
+            } else if (inA && !inB) {
+              const f = a.d / (a.d - b.d);
+              const pe = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+              out.push(pe); pendingExit = pe;
+              if (!firstExit && !firstEnter) firstExit = pe;
+            } else if (!inA && inB) {
+              const f = a.d / (a.d - b.d);
+              const pen = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+              if (pendingExit) { pushOuterArc(pendingExit, pen); pendingExit = null; }
+              else if (!firstEnter) { firstEnter = pen; }
+              out.push(pen); out.push(b);
+            }
+          }
+          if (pendingExit && firstEnter) pushOuterArc(pendingExit, firstEnter);
+          if (out.length >= 3) polys.push(out);
+        }
+        ctx.beginPath();
+        for (let p = 0; p < polys.length; p++) {
+          const out = polys[p];
+          ctx.moveTo(out[0].x, out[0].y);
+          for (let oi = 1; oi < out.length; oi++) ctx.lineTo(out[oi].x, out[oi].y);
+          ctx.closePath();
+        }
+        // If antipode crossed into the Milky Way belt and flipped parity, flip back cleanly!
+        if (pointInPolysParity(refPole.x, refPole.y, polys)) {
+          ctx.rect(-80, -80, w + 160, h + 160);
+        }
+        ctx.fill("evenodd");
+      }
     }
   }
 
   // Deep Hipparcos mag <= 6.0 field stars (fast typed-array loop; zero-GC hit cache)
   if (state.starMode === "full" && typeof DEEP_STARS !== "undefined") {
-    const skyR = Math.max(w, h) * 0.68;
-    const yaw = state.yawDeg * DEG2RAD;
-    const tilt = state.tiltDeg * DEG2RAD;
-    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-    const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
     const isLight = theme.isLight;
     const lightInk = "#2A241E";
     const magCut = state.starMagLimit;
     const selDeepIdx = state.selectedKind === "deepstar" ? state.selectedId : -1;
     let selDeepX = NaN, selDeepY = NaN;
     let lastCol = "";
+    const invHalfPi = 2 / Math.PI;
     for (let i = 0, j = 0, k = 0; i < DEEP_STARS_COUNT; i++, j += 4, k += 3) {
       const mag = DEEP_STARS[j + 2];
       if (mag > magCut && i !== selDeepIdx) {
         deepStarScreenXY[i << 1] = NaN;
         continue;
       }
+      const ux = DEEP_STARS_VEC[k], uy = DEEP_STARS_VEC[k + 1], uz = DEEP_STARS_VEC[k + 2];
+      const rx = ux * skyCosY + uy * skySinY;
+      const ry = -ux * skySinY + uy * skyCosY;
+      const py = ry * skyCosT + uz * skySinT;
+      const rz = -ry * skySinT + uz * skyCosT;
       let sx, sy, depthFade;
-      if (!is3D) {
-        const dist = ((DEEP_STARS[j + 1] + 90) / 90) * compR;
-        const lon = DEEP_STARS[j];
-        sx = cx + Math.cos(lon) * dist;
-        sy = cy - Math.sin(lon) * dist;
-        depthFade = 1;
+      if (skyProjMode === "stereo") {
+        if (rz > 0.95) { deepStarScreenXY[i << 1] = NaN; continue; }
+        const sc = skyHemiR / (1 - rz);
+        sx = skyCx + rx * sc;
+        sy = skyCy - py * sc;
+        depthFade = rz <= 0 ? 1.0 : Math.max(0.45, 1.0 - rz * 0.55);
+      } else if (skyProjMode === "equid") {
+        const theta = Math.acos(Math.max(-1, Math.min(1, -rz)));
+        if (theta > 3.04) { deepStarScreenXY[i << 1] = NaN; continue; }
+        const horiz = Math.hypot(rx, py);
+        const r = theta * invHalfPi * skyEquidHemiR;
+        sx = skyCx + (horiz > 1e-6 ? (rx / horiz) * r : 0);
+        sy = skyCy - (horiz > 1e-6 ? (py / horiz) * r : 0);
+        depthFade = rz <= 0 ? 1.0 : Math.max(0.45, 1.0 - rz * 0.55);
       } else {
-        const vx = DEEP_STARS_VEC[k] * skyR;
-        const vy = DEEP_STARS_VEC[k + 1] * skyR;
-        const vz = DEEP_STARS_VEC[k + 2] * skyR;
-        const rx = vx * cosY + vy * sinY;
-        const ry = -vx * sinY + vy * cosY;
-        sx = cx + rx;
-        sy = cy - (ry * cosT + vz * sinT);
-        const depth = -ry * sinT + vz * cosT;
+        if (!state.fullGlobe && rz > 0) { deepStarScreenXY[i << 1] = NaN; continue; }
+        sx = skyCx + rx * skyOrthoR;
+        sy = skyCy - py * skyOrthoR;
         if (!state.fullGlobe) {
-          if (depth > 0) { deepStarScreenXY[i << 1] = NaN; continue; }
-          const limb = Math.min(1.0, -depth / (skyR * 0.14));
+          const limb = Math.min(1.0, -rz / 0.14);
           depthFade = 0.25 + 0.75 * limb;
         } else {
-          depthFade = depth >= 0 ? 1.0 : Math.max(0.18, 1 + (depth / skyR) * 0.82);
+          depthFade = rz >= 0 ? 1.0 : Math.max(0.20, 1 + rz * 0.80);
         }
       }
       if (sx < -4 || sx > w + 4 || sy < -4 || sy > h + 4) {
@@ -1719,7 +1881,7 @@ function render(now) {
   }
 
   // Faint ecliptic axes & outer compass dial
-  if (state.showCompassRing) {
+  if (state.ringMode === "planetary") {
   ctx.strokeStyle = theme.compass;
   ctx.globalAlpha = theme.style === "flight" ? 0.09 : 0.06;
   ctx.lineWidth = 1;
@@ -1755,9 +1917,44 @@ function render(now) {
   ctx.globalAlpha = 1;
   }
 
+  // Celestial Ecliptic Ring (0° ecliptic equator on the infinite sky sphere)
+  if (state.ringMode === "sky") {
+    ctx.strokeStyle = theme.compass;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    const SKY_N = 96;
+    let prevSky = null;
+    for (let s = 0; s <= SKY_N; s++) {
+      const pt = skyPoint((s / SKY_N) * Math.PI * 2, 0);
+      if (pt.visible && prevSky && prevSky.visible && Math.hypot(pt.x - prevSky.x, pt.y - prevSky.y) < skyJumpLim) {
+        ctx.moveTo(prevSky.x, prevSky.y);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      prevSky = pt;
+    }
+    ctx.stroke();
+    for (let deg = 0; deg < 360; deg += 15) {
+      const rad = deg * DEG2RAD;
+      const isCard = deg % 90 === 0;
+      const isMajor = deg % 30 === 0;
+      const span = isCard ? 2.4 : isMajor ? 1.5 : 0.8;
+      const p0 = skyPoint(rad, -span), p1 = skyPoint(rad, span);
+      if (!p0.visible || !p1.visible || Math.hypot(p1.x - p0.x, p1.y - p0.y) > 40) continue;
+      ctx.globalAlpha = isCard ? 0.45 : isMajor ? 0.25 : 0.13;
+      ctx.lineWidth = isCard ? 1.2 : 0.85;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // Non-emoji Unicode astronomical zodiac glyphs along real IAU boundaries (tappable)
   renderedZodiac = [];
-  const zodiacFade = state.tiltDeg <= 72 ? 1.0 : Math.max(0, 1 - (state.tiltDeg - 72) / 16);
+  const edgeDist = Math.abs(state.tiltDeg - 90);
+  const zodiacFade = state.ringMode === "sky" ? 1.0 : (edgeDist >= 18 ? 1.0 : Math.max(0, edgeDist / 18));
   if (state.showZodiac && zodiacFade > 0.02) {
     ctx.font = '13px "Apple Symbols", "STIXGeneral", "Times New Roman", serif';
     ctx.textAlign = "center";
@@ -1767,7 +1964,7 @@ function render(now) {
       const nextZ = ZODIAC_RING[(zi + 1) % ZODIAC_RING.length];
       const isSelZ = state.selectedKind === "zodiac" && state.selectedId === z.abbr;
 
-      if (isSelZ) {
+      if (isSelZ && state.ringMode !== "sky") {
         const spanDeg = normDeg(nextZ.start - z.start);
         const arcSteps = 24;
         ctx.fillStyle = theme.accent;
@@ -1801,20 +1998,30 @@ function render(now) {
         ctx.stroke();
       }
 
-      const bRad = z.start * DEG2RAD;
-      ctx.strokeStyle = isSelZ ? theme.accent : theme.compass;
-      ctx.globalAlpha = (isSelZ ? 0.85 : 0.24) * zodiacFade;
-      ctx.lineWidth = 1;
-      const bp0 = eclPt(bRad, compR), bp1 = eclPt(bRad, compR + 7);
-      ctx.beginPath();
-      ctx.moveTo(bp0.x, bp0.y);
-      ctx.lineTo(bp1.x, bp1.y);
-      ctx.stroke();
+      if (state.ringMode !== "sky") {
+        const bRad = z.start * DEG2RAD;
+        ctx.strokeStyle = isSelZ ? theme.accent : theme.compass;
+        ctx.globalAlpha = (isSelZ ? 0.85 : 0.24) * zodiacFade;
+        ctx.lineWidth = 1;
+        const bp0 = eclPt(bRad, compR), bp1 = eclPt(bRad, compR + 7);
+        ctx.beginPath();
+        ctx.moveTo(bp0.x, bp0.y);
+        ctx.lineTo(bp1.x, bp1.y);
+        ctx.stroke();
+      }
 
       const mRad = z.mid * DEG2RAD;
-      const labelR = compR + (theme.doubleRing ? 18 : 16);
-      const zp = eclPt(mRad, labelR);
-      const zx = zp.x, zy = zp.y;
+      let zx, zy, zVis = true;
+      if (state.ringMode === "sky") {
+        const zpSky = skyPoint(mRad, 3.6);
+        zx = zpSky.x; zy = zpSky.y;
+        zVis = zpSky.visible && zx > 12 && zx < w - 12 && zy > 24 && zy < h - 40;
+      } else {
+        const labelR = compR + (theme.doubleRing ? 18 : 16);
+        const zp = eclPt(mRad, labelR);
+        zx = zp.x; zy = zp.y;
+      }
+      if (!zVis) continue;
 
       if (isSelZ) {
         ctx.strokeStyle = theme.accent;
@@ -1867,6 +2074,7 @@ function render(now) {
         ctx.beginPath();
         for (let i = 0; i < pts.length - 1; i++) {
           if (!pts[i].visible || !pts[i + 1].visible) continue;
+          if (Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) > skyJumpLim) continue;
           ctx.moveTo(pts[i].x, pts[i].y);
           ctx.lineTo(pts[i + 1].x, pts[i + 1].y);
         }
@@ -1902,6 +2110,7 @@ function render(now) {
       ctx.beginPath();
       for (const [i, j] of pat.edges) {
         if (!pts[i].visible || !pts[j].visible) continue;
+        if (Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y) > skyJumpLim) continue;
         ctx.moveTo(pts[i].x, pts[i].y);
         ctx.lineTo(pts[j].x, pts[j].y);
       }
@@ -2014,8 +2223,12 @@ function render(now) {
       if (i === selSwarm) { selSwX = sx; selSwY = sy; }
       const col = pal[famIdx];
       if (col !== lastCol) { ctx.fillStyle = col; lastCol = col; }
-      ctx.globalAlpha = i === selSwarm ? 1.0 : (theme.isLight ? 0.34 : 0.38);
-      const sz = i === selSwarm ? 2.6 : (famIdx === 0 ? 1.25 : 1.45);
+      const tRing = Math.max(0, Math.min(1, (rPx - 36) / 260));
+      const baseAlpha = theme.isLight
+        ? ((famIdx === 0 ? 0.16 : 0.20) + 0.18 * tRing)
+        : ((famIdx === 0 ? 0.18 : 0.22) + 0.22 * tRing);
+      ctx.globalAlpha = i === selSwarm ? 1.0 : baseAlpha;
+      const sz = i === selSwarm ? 2.6 : ((famIdx === 0 ? 0.65 : 0.75) + (famIdx === 0 ? 0.65 : 0.70) * tRing);
       ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
     }
     // Highlight tapped swarm asteroid with its full 3D Keplerian orbit & label
@@ -3116,7 +3329,8 @@ if (btnResetDefaults) {
     state.swarmFamilies = { mba: true, tjn: true, hld: true, nea: true, tno: true };
     state.showOrbits = true;
     state.showTrails = true;
-    state.showCompassRing = true;
+    setRingMode("planetary");
+    setSkyProj("stereo");
     state.showZodiac = true;
     state.showStarLabels = false;
     state.showMilkyWay = false;
@@ -3140,7 +3354,7 @@ if (btnResetDefaults) {
     });
     [
       ["swMinors", true], ["swMinorLabels", false], ["swComets", false],
-      ["swOrbits", true], ["swTrails", true], ["swCompassRing", true], ["swZodiac", true],
+      ["swOrbits", true], ["swTrails", true], ["swZodiac", true],
       ["swStarLabels", false], ["swMilkyWay", false], ["swFullGlobe", true],
       ["swTrueSizes", false]
     ].forEach(([id, on]) => {

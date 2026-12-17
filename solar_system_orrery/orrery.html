@@ -105,7 +105,7 @@
     </div>
     <div class="cam-slider-row">
       <span class="cam-lbl" data-i18n="tilt">Tilt</span>
-      <input type="range" id="tiltSlider" min="0" max="90" step="1" value="0">
+      <input type="range" id="tiltSlider" min="0" max="180" step="1" value="0">
       <span class="cam-val" id="tiltVal">0°</span>
     </div>
     <div class="cam-slider-row">
@@ -163,9 +163,13 @@
     <span data-i18n="trails">Orbital Trails</span>
     <span class="switch on" id="swTrails"></span>
   </div>
-  <div class="toggle-row" id="rowCompassRing">
-    <span data-i18n="compassRing">Ecliptic Ring</span>
-    <span class="switch on" id="swCompassRing"></span>
+  <div class="pop-section" style="padding:4px 6px 6px;">
+    <div class="pop-section-label" style="margin-bottom:4px;" data-i18n="compassRing">Ecliptic Ring</div>
+    <div class="seg-3">
+      <button id="ringOff" data-i18n="off">Off</button>
+      <button id="ringPlanetary" class="active" data-i18n="ringPlanetary">Planetary</button>
+      <button id="ringSky" data-i18n="ringSky">Sky</button>
+    </div>
   </div>
   <div class="toggle-row" id="rowZodiac">
     <span data-i18n="zodiac">IAU Zodiac Glyphs</span>
@@ -205,7 +209,15 @@
     <span data-i18n="milkyWay">Milky Way Band</span>
     <span class="switch" id="swMilkyWay"></span>
   </div>
-  <div class="toggle-row sub" id="rowFullGlobe">
+  <div class="pop-section" style="padding:4px 6px 6px;">
+    <div class="pop-section-label" style="margin-bottom:4px;" data-i18n="skyProj">Sky Projection</div>
+    <div class="seg-3">
+      <button id="projStereo" class="active" data-i18n="projStereo" data-i18n-title="tipStereo" title="Stereographic — conformal night sky preserving constellation shapes">Stereo</button>
+      <button id="projEquid" data-i18n="projEquid" data-i18n-title="tipEquid" title="Azimuthal Equidistant — linear polar star-chart spacing">Equidistant</button>
+      <button id="projOrtho" data-i18n="projOrtho" data-i18n-title="tipOrtho" title="Orthographic — 3D armillary globe (180° dome or full 360°)">Ortho</button>
+    </div>
+  </div>
+  <div class="toggle-row sub ortho-only" id="rowFullGlobe">
     <span data-i18n="fullGlobe">Full 3D Celestial Globe</span>
     <span class="switch on" id="swFullGlobe"></span>
   </div>
@@ -231,7 +243,7 @@
     </div>
     <div class="about-sec">
       <h3>Planetary &amp; Minor-Body Orbits</h3>
-      <p>The eight planets use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL Approximate Positions of the Planets</a> (Table 1, 1800–2050 AD, Public Domain), solved from J2000.0 via Newton–Raphson iteration of Kepler's equation. 13 curated minor bodies, 4 iconic comets, and 2,265+ swarm asteroids (Main Belt, Jupiter Trojans, Hildas, NEAs, and Kuiper Belt TNOs) use real osculating elements from the <a href="https://ssd.jpl.nasa.gov/tools/sbdb_query.html" target="_blank" rel="noopener">NASA JPL Small-Body Database (SBDB)</a> (Public Domain), propagated to J2000.0; 13 planetary moons use published J2000 elements alongside a perturbed-mean lunar model for Earth's Moon.</p>
+      <p>The eight planets use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener">NASA JPL Approximate Positions of the Planets</a> (Table 1, 1800–2050 AD, Public Domain), solved from J2000.0 via Newton–Raphson iteration of Kepler's equation. 13 curated minor bodies, 4 iconic comets, and 2,267 swarm asteroids (Main Belt, Jupiter Trojans, Hildas, NEAs, and Kuiper Belt TNOs) use real osculating elements from the <a href="https://ssd.jpl.nasa.gov/tools/sbdb_query.html" target="_blank" rel="noopener">NASA JPL Small-Body Database (SBDB)</a> (Public Domain), propagated to J2000.0; 13 planetary moons use published J2000 elements alongside a perturbed-mean lunar model for Earth's Moon.</p>
     </div>
     <div class="about-sec">
       <h3>Saturn Rings &amp; Physical Radii</h3>
@@ -243,7 +255,7 @@
     </div>
     <div class="about-sec">
       <h3>Projection &amp; Scope</h3>
-      <p>Compressed modes use logarithmic radial spacing so inner and outer worlds remain legible together; <strong>True AU</strong> is 1:1 linear (up to 250,000× zoom with sub-pixel adaptive curve subdivision). Stars sit on an infinite J2000 celestial sphere in 3D and use a polar ecliptic projection in 2D. Motion is pure two-body Keplerian (no live N-body gravity, stellar parallax, proper motion, or axial precession).</p>
+      <p>Compressed modes use logarithmic radial spacing so inner and outer worlds remain legible together; <strong>True AU</strong> is 1:1 linear (0.04× to 250,000× zoom with sub-pixel adaptive curve subdivision). Orbit lines use a 3-tier grammar: solid for major planets, dashed for dwarf planets and asteroids, and icy-blue dotted for comets (with physically scaled anti-solar tails). Background stars, constellations, and the Milky Way sit on a viewport-locked infinite J2000 celestial sphere across 0°–180° Tilt and 0°–360° Spin, selectable between <strong>Stereographic</strong> (conformal default), <strong>Azimuthal Equidistant</strong>, and <strong>Orthographic</strong> (180° dome or two-pass 360° globe), alongside a Planetary or Sky-sphere ecliptic ring.</p>
     </div>
   </div>
 </div>

@@ -997,3 +997,5 @@ html[lang^="zh"] .metric-val, html[lang="ja"] .metric-val, html[lang="ko"] .metr
     line-height: 1.4;
   }
   .search-empty { text-align: center; padding: 16px 12px; }
+  .toggle-row.ortho-only { display: none; }
+  .toggle-row.ortho-only.show { display: flex; }

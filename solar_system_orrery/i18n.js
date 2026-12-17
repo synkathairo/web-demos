@@ -123,7 +123,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "No matching objects",
       "searchHint": "Try: Saturn, Titan, Halley, Gonggong, Sirius, Orion",
       "constellation": "Constellation",
-      "iauConst": "IAU Constellation"
+      "iauConst": "IAU Constellation",
+      "skyProj": "Sky Projection",
+      "projStereo": "Stereo",
+      "projEquid": "Equidistant",
+      "projOrtho": "Ortho",
+      "tipStereo": "Stereographic — conformal night sky preserving constellation shapes",
+      "tipEquid": "Azimuthal Equidistant — linear polar star-chart spacing",
+      "tipOrtho": "Orthographic — 3D armillary globe (180° dome or full 360°)",
+      "ringPlanetary": "Planetary",
+      "ringSky": "Sky"
     },
     "months": [
       "JAN",
@@ -370,7 +379,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Keine passenden Objekte",
       "searchHint": "z. B. Saturn, Titan, Halley, Gonggong, Sirius, Orion",
       "constellation": "Sternbild",
-      "iauConst": "IAU-Sternbild"
+      "iauConst": "IAU-Sternbild",
+      "skyProj": "Himmelsprojektion",
+      "projStereo": "Stereo",
+      "projEquid": "Äquidistant",
+      "projOrtho": "Ortho",
+      "tipStereo": "Stereografisch — winkeltreuer Nachthimmel ohne Sternbild-Verzerrung",
+      "tipEquid": "Azimutal äquidistant — lineare Sternkarten-Teilung",
+      "tipOrtho": "Orthografisch — 3D-Himmelsglobus (180°-Kuppel oder 360°)",
+      "ringPlanetary": "Planeten",
+      "ringSky": "Himmel"
     },
     "months": [
       "JAN",
@@ -698,7 +716,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Sin resultados",
       "searchHint": "Prueba: Saturno, Titán, Halley, Gonggong, Sirio, Orión",
       "constellation": "Constelación",
-      "iauConst": "Constelación UAI"
+      "iauConst": "Constelación UAI",
+      "skyProj": "Proyección celeste",
+      "projStereo": "Estéreo",
+      "projEquid": "Equidist.",
+      "projOrtho": "Orto",
+      "tipStereo": "Estereográfica — cielo nocturno conforme sin deformar constelaciones",
+      "tipEquid": "Acimutal equidistante — espaciado lineal de carta estelar",
+      "tipOrtho": "Ortográfica — globo celeste 3D (cúpula 180° o 360°)",
+      "ringPlanetary": "Planetario",
+      "ringSky": "Cielo"
     },
     "months": [
       "ENE",
@@ -1030,7 +1057,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Aucun objet trouvé",
       "searchHint": "Essayez : Saturne, Titan, Halley, Gonggong, Sirius, Orion",
       "constellation": "Constellation",
-      "iauConst": "Constellation UAI"
+      "iauConst": "Constellation UAI",
+      "skyProj": "Projection céleste",
+      "projStereo": "Stéréo",
+      "projEquid": "Équidist.",
+      "projOrtho": "Ortho",
+      "tipStereo": "Stéréographique — ciel nocturne conforme préservant les constellations",
+      "tipEquid": "Azimutale équidistante — carte céleste à pas linéaire",
+      "tipOrtho": "Orthographique — globe céleste 3D (dôme 180° ou 360°)",
+      "ringPlanetary": "Planétaire",
+      "ringSky": "Ciel"
     },
     "months": [
       "JAN",
@@ -1358,7 +1394,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Объекты не найдены",
       "searchHint": "Например: Сатурн, Титан, Галлей, Гунгун, Сириус, Орион",
       "constellation": "Созвездие",
-      "iauConst": "Созвездие МАС"
+      "iauConst": "Созвездие МАС",
+      "skyProj": "Проекция неба",
+      "projStereo": "Стерео",
+      "projEquid": "Равнопром.",
+      "projOrtho": "Орто",
+      "tipStereo": "Стереографическая — конформное ночное небо без искажения созвездий",
+      "tipEquid": "Азимутальная равнопромежуточная — линейная звёздная карта",
+      "tipOrtho": "Ортографическая — 3D-небесный глобус (180° или 360°)",
+      "ringPlanetary": "Планетн.",
+      "ringSky": "Небо"
     },
     "months": [
       "ЯНВ",
@@ -1755,7 +1800,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "لا توجد نتائج مطابقة",
       "searchHint": "جرّب: زحل، تيتان، هالي، غونغونغ، الشعرى، الجبار",
       "constellation": "كوكبة",
-      "iauConst": "كوكبة الاتحاد الفلكي"
+      "iauConst": "كوكبة الاتحاد الفلكي",
+      "skyProj": "إسقاط السماء",
+      "projStereo": "ستيريو",
+      "projEquid": "متساوي",
+      "projOrtho": "متعامد",
+      "tipStereo": "إسقاط مجسم — سماء ليلية تحافظ على أشكال الكوكبات",
+      "tipEquid": "سمتي متساوي المسافات — خريطة نجمية خطية",
+      "tipOrtho": "متعامد — كرة سماوية ثلاثية الأبعاد (180° أو 360°)",
+      "ringPlanetary": "كوكبي",
+      "ringSky": "السماء"
     },
     "months": [
       "يناير",
@@ -2151,7 +2205,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "找不到相符的天體",
       "searchHint": "試試：土星、泰坦、哈雷、共工星、天狼星、獵戶座",
       "constellation": "星座",
-      "iauConst": "IAU 星座"
+      "iauConst": "IAU 星座",
+      "skyProj": "天球投影",
+      "projStereo": "立體投影",
+      "projEquid": "等距投影",
+      "projOrtho": "正射投影",
+      "tipStereo": "球面立體投影 — 等角夜空，保持星座形狀不失真",
+      "tipEquid": "方位等距投影 — 傳統星圖線性間距",
+      "tipOrtho": "正射投影 — 3D 渾天儀球面（180° 半球或完整 360°）",
+      "ringPlanetary": "行星環",
+      "ringSky": "天球"
     },
     "months": [
       "1月",
@@ -2550,7 +2613,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "一致する天体がありません",
       "searchHint": "例：土星、タイタン、ハレー、ゴンゴン、シリウス、オリオン座",
       "constellation": "星座",
-      "iauConst": "IAU 星座"
+      "iauConst": "IAU 星座",
+      "skyProj": "天球投影",
+      "projStereo": "ステレオ",
+      "projEquid": "正距方位",
+      "projOrtho": "正射",
+      "tipStereo": "ステレオ投影 — 星座の形を保つ正角夜空投影",
+      "tipEquid": "正距方位図法 — 星図の等間隔投影",
+      "tipOrtho": "正射投影 — 3D天球儀（180°ドームまたは360°全球）",
+      "ringPlanetary": "惑星環",
+      "ringSky": "天球"
     },
     "months": [
       "1月",
@@ -2949,7 +3021,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "일치하는 천체가 없습니다",
       "searchHint": "예: 토성, 타이탄, 핼리, 공공, 시리우스, 오리온자리",
       "constellation": "별자리",
-      "iauConst": "IAU 별자리"
+      "iauConst": "IAU 별자리",
+      "skyProj": "천구 투영",
+      "projStereo": "평사",
+      "projEquid": "정거방위",
+      "projOrtho": "정사",
+      "tipStereo": "평사 투영 — 별자리 모양을 보존하는 등각 밤하늘",
+      "tipEquid": "정거방위 도법 — 성도용 선형 각거리",
+      "tipOrtho": "정사 투영 — 3D 천구의 (180° 반구 또는 360° 전체)",
+      "ringPlanetary": "행성",
+      "ringSky": "천구"
     },
     "months": [
       "1월",
@@ -3347,7 +3428,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Nulla corpora inventa",
       "searchHint": "Ex.: Saturnus, Titan, Halley, Gonggong, Sirius, Orion",
       "constellation": "Constellatio",
-      "iauConst": "Constellatio IAU"
+      "iauConst": "Constellatio IAU",
+      "skyProj": "Proiectio caeli",
+      "projStereo": "Stereo",
+      "projEquid": "Aequidist.",
+      "projOrtho": "Ortho",
+      "tipStereo": "Stereographica — caelum conforme figuris servatis",
+      "tipEquid": "Azimuthalis aequidistans — tabula stellaris linearis",
+      "tipOrtho": "Orthographica — sphaera armillaris 3D (180° vel 360°)",
+      "ringPlanetary": "Planet.",
+      "ringSky": "Caelum"
     },
     "months": [
       "IAN",
@@ -3680,7 +3770,16 @@ window.ORRERY_I18N = {
       "searchEmpty": "Οὐδὲν σῶμα εὑρέθη",
       "searchHint": "Δοκιμάσατε: Κρόνος, Τιτάν, Halley, Gonggong, Σείριος, Ὠρίων",
       "constellation": "Ἀστερισμός",
-      "iauConst": "Ἀστερισμὸς IAU"
+      "iauConst": "Ἀστερισμὸς IAU",
+      "skyProj": "Προβολὴ οὐρανοῦ",
+      "projStereo": "Στερεογρ.",
+      "projEquid": "Ἰσαπέχ.",
+      "projOrtho": "Ὀρθογρ.",
+      "tipStereo": "Στερεογραφική — σύμμορφος οὐρανὸς τηρῶν τοὺς ἀστερισμούς",
+      "tipEquid": "Ἀζιμουθιακὴ ἰσαπέχουσα — γραμμικὸς ἀστρικὸς χάρτης",
+      "tipOrtho": "Ὀρθογραφική — τρισδιάστατος σφαῖρα (180° ἢ 360°)",
+      "ringPlanetary": "Πλανητ.",
+      "ringSky": "Οὐρανός"
     },
     "months": [
       "ΙΑΝ",
