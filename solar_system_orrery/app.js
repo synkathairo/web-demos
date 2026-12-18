@@ -171,6 +171,7 @@ const state = {
   })(),
   showStarLabels: qpBool("starLabels", false),
   planetShading: qpStr("shading", ["auto", "shaded", "flat"], "auto"),
+  showTextures: qpBool("textures", true),
   menuOpen: false,
   searchOpen: false,
   selectedKind: null, // "body" | "sun" | "moon" | "zodiac" | "star"
@@ -181,7 +182,7 @@ const state = {
   targetZoom: null,
   zoom: (() => {
     const z = Number(urlParams.get("zoom"));
-    return (urlParams.has("zoom") && isFinite(z) && z > 0) ? Math.max(0.25, Math.min(200000, z)) : 1.0;
+    return (urlParams.has("zoom") && isFinite(z) && z > 0) ? Math.max(0.04, Math.min(1500000, z)) : 1.0;
   })(),
   panX: 0,
   panY: 0,
@@ -271,8 +272,8 @@ function minZoomForMode() {
   return state.view === "inner" ? 0.2 : 0.04;
 }
 function maxZoomForMode() {
-  if (state.orbitMode !== "true") return 8.0;
-  return state.view === "inner" ? 30000.0 : 250000.0;
+  if (state.orbitMode !== "true") return 18.0;
+  return state.view === "inner" ? 200000.0 : 1500000.0;
 }
 
 const belt = [];
@@ -484,7 +485,8 @@ canvas.addEventListener("pointercancel", e => {
 function idealFollowZoom(kind, id) {
   if (state.orbitMode !== "true") return 2.2;
   const inner = state.view === "inner";
-  if (kind === "moon" || id === "earth") return inner ? 85 : 680;
+  if (kind === "moon") return inner ? 6000 : 45000;
+  if (id === "earth") return inner ? 180 : 1400;
   if (kind === "submoon") {
     const sm = PLANET_MOONS.find(m => m.id === id);
     if (sm && sm.parent === "mars") return inner ? 4500 : 35000;
@@ -900,7 +902,10 @@ function setPlanetShading(mode) {
   document.getElementById("shAuto").classList.toggle("active", mode === "auto");
   document.getElementById("shShaded").classList.toggle("active", mode === "shaded");
   document.getElementById("shFlat").classList.toggle("active", mode === "flat");
+  const rt = document.getElementById("rowTextures");
+  if (rt) rt.style.display = mode === "flat" ? "none" : "";
 }
+bindSwitch("rowTextures", "swTextures", "showTextures");
 document.getElementById("shAuto").addEventListener("click", () => setPlanetShading("auto"));
 document.getElementById("shShaded").addEventListener("click", () => setPlanetShading("shaded"));
 document.getElementById("shFlat").addEventListener("click", () => setPlanetShading("flat"));
@@ -1327,6 +1332,195 @@ syncHeaderMode();
 
 let lastFrame = performance.now();
 let lastHudSync = 0;
+
+
+// ---- 3D Textured Sphere Engine (Real Spacecraft Maps + Day/Night Terminator) ----
+const TEX_CACHE = {};
+const BODY_SPIN_DATA = {
+  sun:     { obliq: 7.25,   poleLon: 165.8, rotDays: 25.38,       spin0: 0,      emissive: true },
+  mercury: { obliq: 0.03,   poleLon: 0,     rotDays: 58.6462,     spin0: 329.5 },
+  venus:   { obliq: 177.36, poleLon: 300,   rotDays: -4.0,        spin0: 160.2 },
+  earth:   { obliq: 23.439, poleLon: 90.0,  rotDays: 0.99726968,  spin0: 280.4606, atmo: [105, 175, 255] },
+  moon:    { obliq: 1.54,   poleLon: 0,     rotDays: 27.32166,    spin0: 0,      tidal: true },
+  mars:    { obliq: 25.19,  poleLon: 352.9, rotDays: 1.02595675,  spin0: 176.63, atmo: [235, 145, 100] },
+  jupiter: { obliq: 3.13,   poleLon: 247.8, rotDays: 0.41354,     spin0: 284.95 },
+  saturn:  { obliq: 26.73,  poleLon: 79.5,  rotDays: 0.44401,     spin0: 38.9 },
+  uranus:  { obliq: 97.77,  poleLon: 167.0, rotDays: -0.71833,    spin0: 203.81 },
+  neptune: { obliq: 28.32,  poleLon: 42.1,  rotDays: 0.67125,     spin0: 253.18 },
+  pluto:   { obliq: 122.53, poleLon: 228.0, rotDays: -6.38723,    spin0: 180.0 },
+  ceres:   { obliq: 4.0,    poleLon: 331.0, rotDays: 0.3781,      spin0: 170.0 },
+  vesta:   { obliq: 29.0,   poleLon: 100.0, rotDays: 0.2226,      spin0: 285.0 }
+};
+
+(function preloadPlanetTextures() {
+  if (typeof PLANET_TEXTURES === "undefined" || typeof Image === "undefined") return;
+  for (const id of Object.keys(PLANET_TEXTURES)) {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const idata = g.getImageData(0, 0, c.width, c.height);
+        TEX_CACHE[id] = { w: c.width, h: c.height, data: idata.data };
+      } catch (e) {}
+    };
+    img.src = PLANET_TEXTURES[id];
+  }
+})();
+
+let _sphereCvs = null, _sphereCtx = null, _sphereImg = null, _sphereSide = 0;
+
+function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLight, tidalLonRad) {
+  const tex = TEX_CACHE[id];
+  const sp = BODY_SPIN_DATA[id];
+  if (!tex || !sp) return false;
+  const minR = sp.emissive ? 7.5 : 5.5;
+  if (pr < minR) return false;
+  const fade = Math.min(1, (pr - minR) / 4.5);
+  if (fade <= 0.01) return false;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const side = Math.min(96, Math.max(24, Math.ceil(pr * 2 * dpr)));
+  if (!_sphereCvs) {
+    _sphereCvs = document.createElement("canvas");
+    _sphereCtx = _sphereCvs.getContext("2d");
+  }
+  if (_sphereSide !== side) {
+    _sphereCvs.width = side;
+    _sphereCvs.height = side;
+    _sphereImg = _sphereCtx.createImageData(side, side);
+    _sphereSide = side;
+  }
+
+  // Camera orthonormal basis (world -> cam is R_cam; cam -> world is R_cam^T)
+  const yaw = state.yawDeg * DEG2RAD, tilt = state.tiltDeg * DEG2RAD;
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+  const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+  // Columns of R_cam^T (maps screen right=nx, screen up=ny, toward-eye=nz -> ecliptic wx,wy,wz):
+  const m00 = cosY,  m01 = -sinY * cosT, m02 = sinY * sinT;
+  const m10 = sinY,  m11 =  cosY * cosT, m12 = -cosY * sinT;
+  const m20 = 0,     m21 =  sinT,        m22 = cosT;
+
+  // Body pole basis (obliquity tilted toward poleLon in ecliptic plane)
+  const ob = sp.obliq * DEG2RAD;
+  const pl = sp.poleLon * DEG2RAD;
+  const cosO = Math.cos(ob), sinO = Math.sin(ob);
+  const cosP = Math.cos(pl), sinP = Math.sin(pl);
+  // Body North Pole in ecliptic coords:
+  const pnx = sinO * cosP, pny = sinO * sinP, pnz = cosO;
+  // Body local X axis (perpendicular to pole, in direction of poleLon tilted down):
+  const bxx = cosO * cosP, bxy = cosO * sinP, bxz = -sinO;
+  // Body local Y axis = pole x bx:
+  const byx = pny * bxz - pnz * bxy;
+  const byy = pnz * bxx - pnx * bxz;
+  const byz = pnx * bxy - pny * bxx;
+
+  // Rotation angle at current simTimeMs
+  const daysJ2000 = toJD(state.simTimeMs) - 2451545.0;
+  let spinRad;
+  if (sp.tidal && tidalLonRad !== undefined) {
+    // Near side (u=0.5, lon=0) faces Earth (direction = tidalLonRad + Math.PI)
+    spinRad = tidalLonRad + Math.PI;
+  } else {
+    spinRad = (sp.spin0 * DEG2RAD) + (daysJ2000 / sp.rotDays) * Math.PI * 2;
+  }
+
+  const out = _sphereImg.data;
+  const tData = tex.data, tw = tex.w, th = tex.h;
+  const half = side * 0.5;
+  const invHalf = 1 / half;
+  const inv2Pi = 1 / (Math.PI * 2);
+  const invPi = 1 / Math.PI;
+  const amb = isLight ? 0.24 : 0.065;
+  const atmo = sp.atmo || null;
+  const isEmissive = !!sp.emissive;
+
+  for (let py = 0; py < side; py++) {
+    const ny = 1 - (py + 0.5) * invHalf;
+    const ny2 = ny * ny;
+    const rowOff = py * side * 4;
+    for (let px = 0; px < side; px++) {
+      const nx = (px + 0.5) * invHalf - 1;
+      const r2 = nx * nx + ny2;
+      const o = rowOff + px * 4;
+      if (r2 > 1.0) {
+        out[o + 3] = 0;
+        continue;
+      }
+      const nz = Math.sqrt(1.0 - r2);
+      // World ecliptic normal
+      const wx = m00 * nx + m01 * ny + m02 * nz;
+      const wy = m10 * nx + m11 * ny + m12 * nz;
+      const wz = m20 * nx + m21 * ny + m22 * nz;
+
+      // Body-frame coordinates
+      const bx = wx * bxx + wy * bxy + wz * bxz;
+      const by = wx * byx + wy * byy + wz * byz;
+      const bz = wx * pnx + wy * pny + wz * pnz;
+
+      const lat = Math.asin(Math.max(-1, Math.min(1, bz)));
+      let lon = Math.atan2(by, bx) - spinRad;
+      let u = (lon * inv2Pi + 0.5) % 1;
+      if (u < 0) u += 1;
+      const v = 0.5 - lat * invPi;
+
+      const tx = Math.min(tw - 1, Math.max(0, (u * tw) | 0));
+      const ty = Math.min(th - 1, Math.max(0, (v * th) | 0));
+      const ti = (ty * tw + tx) * 4;
+      let r = tData[ti], g = tData[ti + 1], b = tData[ti + 2];
+
+      if (isEmissive) {
+        const limb = 0.62 + 0.38 * Math.pow(nz, 0.52);
+        r = Math.min(255, r * limb * 1.08);
+        g = Math.min(255, g * limb * 1.04);
+        b = Math.min(255, b * limb * 0.98);
+      } else {
+        const ndotl = wx * sunDirX + wy * sunDirY + wz * sunDirZ;
+        // Smooth twilight + day/night curve
+        let shade;
+        if (ndotl <= -0.14) {
+          shade = amb;
+        } else if (ndotl < 0.08) {
+          const t = (ndotl + 0.14) / 0.22;
+          const s = t * t * (3 - 2 * t);
+          shade = amb + s * (0.28 - amb);
+        } else {
+          shade = 0.28 + 0.78 * Math.pow(Math.min(1, (ndotl - 0.08) / 0.92), 0.74);
+        }
+        r *= shade;
+        g *= shade;
+        b *= shade;
+        // Subtle atmospheric limb glow on sunlit edge (Earth / Mars)
+        if (atmo && ndotl > -0.1) {
+          const rim = Math.pow(1 - nz, 2.4) * Math.max(0, Math.min(1, (ndotl + 0.1) * 1.4)) * 0.45;
+          r += atmo[0] * rim;
+          g += atmo[1] * rim;
+          b += atmo[2] * rim;
+        }
+      }
+      // Subtle edge AA
+      const edgeA = r2 > 0.92 ? Math.max(0, Math.min(1, (1 - r2) / 0.08)) : 1;
+      out[o] = r > 255 ? 255 : r;
+      out[o + 1] = g > 255 ? 255 : g;
+      out[o + 2] = b > 255 ? 255 : b;
+      out[o + 3] = (255 * edgeA) | 0;
+    }
+  }
+
+  _sphereCtx.putImageData(_sphereImg, 0, 0);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.beginPath();
+  ctx.arc(sx, sy, pr, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(_sphereCvs, sx - pr, sy - pr, pr * 2, pr * 2);
+  ctx.restore();
+  return fade >= 0.99;
+}
 
 function render(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
@@ -2414,10 +2608,14 @@ function render(now) {
     ctx.arc(sunX, sunY, sunR * 3.4 * pulse, 0, Math.PI * 2);
     ctx.fill();
 
+    const useSunTex = (state.planetShading === "shaded" || (state.planetShading === "auto" && !theme.isLight)) && state.showTextures && sunR >= 7.5;
     ctx.fillStyle = theme.sunCore;
     ctx.beginPath();
     ctx.arc(sunX, sunY, sunR * 0.86, 0, Math.PI * 2);
     ctx.fill();
+    if (useSunTex) {
+      drawTexturedSphere(ctx, "sun", sunX, sunY, sunR * 0.92, 0, 0, 1, theme.isLight);
+    }
 
     if (state.selectedKind === "sun") {
       ctx.strokeStyle = theme.accent;
@@ -2429,7 +2627,7 @@ function render(now) {
   }
 
   // Draw minor bodies, planets & Sun depth-sorted back-to-front
-  const zoomScale = Math.min(1.35, Math.max(0.85, Math.pow(state.zoom, 0.28)));
+  const zoomScale = Math.min(3.2, Math.max(0.85, Math.pow(state.zoom, 0.42)));
   const bodyCjkFace = state.lang === "zh"
     ? '"Songti TC", "Songti SC", "STSong", "Noto Serif CJK TC", "PMingLiU", "SimSun", serif'
     : state.lang === "ja"
@@ -2632,10 +2830,12 @@ function render(now) {
     }
 
     if (isMinor) {
+      const useMinorShaded = state.planetShading === "shaded" || (state.planetShading === "auto" && !theme.isLight);
+      const hasMinorTex = useMinorShaded && state.showTextures && TEX_CACHE[rb.p.id] && pr >= 5.5;
       ctx.save();
       ctx.fillStyle = rb.isSelected ? theme.accent : pCol;
       ctx.globalAlpha = rb.isSelected ? 1.0 : 0.86;
-      if (useTrueSizes) {
+      if (useTrueSizes || hasMinorTex) {
         ctx.beginPath();
         ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
         ctx.fill();
@@ -2645,6 +2845,10 @@ function render(now) {
         ctx.fillRect(-pr, -pr, pr * 2, pr * 2);
       }
       ctx.restore();
+      if (hasMinorTex) {
+        const d3 = Math.hypot(rb.x3, rb.y3, rb.z3) || 1;
+        drawTexturedSphere(ctx, rb.p.id, rb.x, rb.y, pr, -rb.x3 / d3, -rb.y3 / d3, -rb.z3 / d3, theme.isLight);
+      }
       ctx.globalAlpha = 1;
       for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
 
@@ -2693,9 +2897,15 @@ function render(now) {
       ctx.beginPath();
       ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
       ctx.fill();
+      if (state.showTextures && pr >= 5.5) {
+        const d3 = Math.hypot(rb.x3, rb.y3, rb.z3) || 1;
+        drawTexturedSphere(ctx, rb.p.id, rb.x, rb.y, pr, -rb.x3 / d3, -rb.y3 / d3, -rb.z3 / d3, theme.isLight);
+      }
       if (theme.isLight) {
         ctx.strokeStyle = "rgba(30, 26, 21, 0.22)";
         ctx.lineWidth = 0.65;
+        ctx.beginPath();
+        ctx.arc(rb.x, rb.y, pr, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -2734,7 +2944,7 @@ function render(now) {
         const mp = project3D(rb.wx3 + em.xAU * pxPerAU, rb.wy3 + em.yAU * pxPerAU, rb.wz3 + em.zAU * pxPerAU);
         mx = cx + mp.sx; my = cy + mp.sy;
       } else {
-        const mOrb = pr + (state.view === "inner" ? 10 : 5.5);
+        const mOrb = pr + (state.view === "inner" ? 10 : 6.5) * Math.min(2.4, zoomScale);
         if (state.showOrbits || moonSelected) {
           ctx.strokeStyle = moonSelected ? theme.accent : theme.orbit;
           ctx.globalAlpha = moonSelected ? 0.65 : 0.28;
@@ -2754,7 +2964,7 @@ function render(now) {
         const mp = project3D(rb.wx3 + Math.cos(mRad) * mOrb, rb.wy3 + Math.sin(mRad) * mOrb, rb.wz3);
         mx = cx + mp.sx; my = cy + mp.sy;
       }
-      const mr = useTrueSizes ? Math.max(1.0, PHYS_RADIUS_AU.moon * pxPerAU) : (state.view === "inner" ? 2.3 : 1.7);
+      const mr = useTrueSizes ? Math.max(1.2, PHYS_RADIUS_AU.moon * pxPerAU) : ((state.view === "inner" ? 2.6 : 2.0) * zoomScale);
       renderedMoon = { x: mx, y: my, r: mr };
       if (moonSelected) {
         ctx.strokeStyle = theme.accent;
@@ -2767,6 +2977,11 @@ function render(now) {
       ctx.beginPath();
       ctx.arc(mx, my, mr, 0, Math.PI * 2);
       ctx.fill();
+      if (useShaded && state.showTextures && mr >= 5.0) {
+        const d3m = Math.hypot(rb.x3, rb.y3, rb.z3) || 1;
+        const mTidalLon = rb.lonRad + Math.PI + moon.angleRad;
+        drawTexturedSphere(ctx, "moon", mx, my, mr, -rb.x3 / d3m, -rb.y3 / d3m, -rb.z3 / d3m, theme.isLight, mTidalLon);
+      }
     }
 
     for (const sm of subMoons) if (sm.depth >= rb.depth) drawSubMoonDot(sm);
@@ -3329,6 +3544,7 @@ function buildShareUrl() {
   if (state.orbitMode !== "elliptic") p.set("orbit", state.orbitMode);
   if (state.frame !== "helio") p.set("frame", state.frame);
   if (state.planetShading !== "auto") p.set("shading", state.planetShading);
+  if (!state.showTextures) p.set("textures", "0");
   if (state.trueSizes) p.set("trueSizes", "1");
   if (!state.showMinors) p.set("minors", "0");
   if (state.showMinorLabels) p.set("minorLabels", "1");
@@ -3494,6 +3710,8 @@ if (btnResetDefaults) {
     setCamera(0, 0);
     setLabelMode("names");
     setPlanetShading("auto");
+    state.showTextures = true;
+    const swT = document.getElementById("swTextures"); if (swT) swT.classList.add("on");
     setConstellationMode("off");
     setStarMode("bright");
     syncSkyBrightUI();

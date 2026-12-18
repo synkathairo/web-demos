@@ -155,6 +155,10 @@
       <button id="shFlat" data-i18n="flat">Flat</button>
     </div>
   </div>
+  <div class="toggle-row sub" id="rowTextures">
+    <span data-i18n="surfaceTextures">Surface Textures</span>
+    <span class="switch on" id="swTextures"></span>
+  </div>
   <div class="toggle-row" id="rowOrbits">
     <span data-i18n="orbits">Orbit Lines</span>
     <span class="switch on" id="swOrbits"></span>
@@ -258,6 +262,10 @@
       <p>5,042 naked-eye stars (mag <em>V</em> ≤ 6.0), Bayer/Flamsteed designations, the 5-layer Milky Way band, and all 88 IAU constellation figures and multilingual names are derived from <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> by Olaf Frohn (BSD 3-Clause License; compiling ESA Hipparcos astrometry/B–V colors and IAU data), pre-converted from J2000 equatorial to ecliptic coordinates (<em>ε</em>₀ = 23.4392911°).</p>
     </div>
     <div class="about-sec">
+      <h3>Spacecraft Surface Maps</h3>
+      <p>3D sunlit globe textures for the Sun, all eight planets, and Earth's Moon use <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> maps (CC BY 4.0, derived from NASA MESSENGER, Magellan, Blue Marble, LRO, Viking, Cassini, Voyager 2, and SDO data), paired with NASA/JPL <em>New Horizons</em> (Pluto, PIA11707) and <em>Dawn</em> (Ceres, PIA20354; Vesta, PIA17037) Public Domain global mosaics.</p>
+    </div>
+    <div class="about-sec">
       <h3>Projection &amp; Scope</h3>
       <p>Compressed modes use logarithmic radial spacing so inner and outer worlds remain legible together; <strong>True AU</strong> is 1:1 linear (0.04× to 250,000× zoom with sub-pixel adaptive curve subdivision). Orbit lines use a 3-tier grammar: solid for major planets, dashed for dwarf planets and asteroids, and icy-blue dotted for comets (with physically scaled anti-solar tails). Background stars, constellations, and the Milky Way sit on a viewport-locked infinite J2000 celestial sphere across 0°–180° Tilt and 0°–360° Spin, selectable between <strong>Stereographic</strong> (conformal default), <strong>Azimuthal Equidistant</strong>, and <strong>Orthographic</strong> (180° dome or two-pass 360° globe), alongside a Planetary or Sky-sphere ecliptic ring.</p>
     </div>
@@ -330,6 +338,7 @@
 <script src="./stars.js"></script>
 <script src="./asteroids.js"></script>
 <script src="./ephemeris.js"></script>
+<script src="./textures.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
