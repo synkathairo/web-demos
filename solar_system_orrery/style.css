@@ -89,15 +89,30 @@
     white-space: nowrap;
   }
   .date-display {
+    display: flex;
+    align-items: baseline;
     font-family: var(--title-font);
     font-size: 24px;
-    font-variant-numeric: lining-nums;
     font-weight: var(--title-weight);
     letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
     margin-top: 2px;
     white-space: nowrap;
   }
+  .date-clock {
+    font-family: var(--mono-font);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    margin-inline-start: 8px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .date-clock:empty { display: none; }
   .moon-pct { display: inline-block; min-width: 3.6ch; text-align: end; font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
   .moon-sep { opacity: 0.65; }
   .moon-line {

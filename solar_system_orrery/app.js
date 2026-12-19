@@ -35,8 +35,8 @@ if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
   const parsed = new Date(rawDate + "T12:00:00");
   if (!isNaN(parsed.getTime())) initTimeMs = parsed.getTime();
 }
-const initSpeed = urlParams.has("speed") && !isNaN(Number(urlParams.get("speed")))
-  ? Math.max(-180, Math.min(180, Math.round(Number(urlParams.get("speed")))))
+const initSpeed = urlParams.has("speed") && isFinite(Number(urlParams.get("speed")))
+  ? Math.max(-365, Math.min(365, Number(urlParams.get("speed"))))
   : 15;
 
 const I18N_MAP = (typeof window !== "undefined" && window.ORRERY_I18N) ? window.ORRERY_I18N : null;
@@ -663,6 +663,7 @@ const speedSlider = document.getElementById("speedSlider");
 const speedLabel = document.getElementById("speedLabel");
 const datePicker = document.getElementById("datePicker");
 const dateText = document.getElementById("dateText");
+const timeText = document.getElementById("timeText");
 const moonPctEl = document.getElementById("moonPct");
 const moonPhaseEl = document.getElementById("moonPhase");
 const moonLitPath = document.getElementById("moonLitPath");
@@ -920,12 +921,58 @@ document.getElementById("swTrails").classList.toggle("on", state.showTrails);
 document.getElementById("swZodiac").classList.toggle("on", state.showZodiac);
 
 document.getElementById("swStarLabels").classList.toggle("on", state.showStarLabels);
-function syncSpeedLabel() {
-  speedLabel.textContent = state.daysPerSec === 0
-    ? t("paused", "Paused")
-    : (state.daysPerSec > 0 ? "+" : "") + state.daysPerSec + " " + t("dps", "d/s");
+// 19-stop symmetric logarithmic speed ladder (days per real second)
+const SPEED_STOPS_POS = [
+  1 / 86400, 10 / 86400,
+  1 / 1440, 5 / 1440, 15 / 1440, 30 / 1440,
+  1 / 24, 3 / 24, 6 / 24, 12 / 24,
+  1, 3, 7, 15, 30, 60, 120, 180, 365
+];
+function speedFromSliderIndex(idx) {
+  const n = Math.round(idx);
+  if (n === 0) return 0;
+  const mag = SPEED_STOPS_POS[Math.min(SPEED_STOPS_POS.length - 1, Math.abs(n) - 1)];
+  return n > 0 ? mag : -mag;
 }
-speedSlider.value = String(state.daysPerSec);
+function sliderIndexFromSpeed(dps) {
+  if (!dps || Math.abs(dps) < 1e-9) return 0;
+  const sgn = dps > 0 ? 1 : -1;
+  const abs = Math.abs(dps);
+  let best = 0, bestDiff = Infinity;
+  const logA = Math.log(abs);
+  for (let i = 0; i < SPEED_STOPS_POS.length; i++) {
+    const diff = Math.abs(Math.log(SPEED_STOPS_POS[i]) - logA);
+    if (diff < bestDiff) { bestDiff = diff; best = i; }
+  }
+  return sgn * (best + 1);
+}
+function formatSpeed(dps) {
+  if (!dps || Math.abs(dps) < 1e-9) return t("paused", "Paused");
+  const sign = dps > 0 ? "+" : "-";
+  const abs = Math.abs(dps);
+  const secPerSec = abs * 86400;
+  if (secPerSec < 59.5) {
+    const x = secPerSec < 2 ? Math.round(secPerSec * 10) / 10 : Math.round(secPerSec);
+    return (dps > 0 ? "" : "-") + x + "×";
+  }
+  const minPerSec = abs * 1440;
+  if (minPerSec < 59.5) {
+    return sign + Math.round(minPerSec) + " " + t("mps", "m/s");
+  }
+  const hrPerSec = abs * 24;
+  if (hrPerSec < 23.5) {
+    return sign + Math.round(hrPerSec) + " " + t("hps", "h/s");
+  }
+  if (abs >= 364.5) {
+    const yrs = Math.round((abs / 365) * 10) / 10;
+    return sign + yrs + " " + t("yps", "yr/s");
+  }
+  return sign + Math.round(abs) + " " + t("dps", "d/s");
+}
+function syncSpeedLabel() {
+  speedLabel.textContent = formatSpeed(state.daysPerSec);
+}
+speedSlider.value = String(sliderIndexFromSpeed(state.daysPerSec));
 syncSpeedLabel();
 
 function syncPlayIcon() {
@@ -943,7 +990,7 @@ btnPlay.addEventListener("click", () => {
 });
 
 speedSlider.addEventListener("input", () => {
-  state.daysPerSec = Number(speedSlider.value);
+  state.daysPerSec = speedFromSliderIndex(Number(speedSlider.value));
   syncSpeedLabel();
 });
 
@@ -3053,6 +3100,21 @@ function render(now) {
     lastHudSync = now;
     const d = new Date(state.simTimeMs);
     dateText.textContent = formatDate(d);
+    if (timeText) {
+      const absSpd = Math.abs(state.daysPerSec);
+      if (absSpd > 0 && absSpd < 0.99) {
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        if (absSpd <= 10.5 / 86400) {
+          const ss = String(d.getSeconds()).padStart(2, "0");
+          timeText.textContent = hh + ":" + mm + ":" + ss;
+        } else {
+          timeText.textContent = hh + ":" + mm;
+        }
+      } else {
+        timeText.textContent = "";
+      }
+    }
     moonPctEl.textContent = moon.illumination + "%";
     moonPhaseEl.textContent = tPhase(moon.phaseIdx, moon.name);
     moonLitPath.setAttribute("d", moonPhaseSVGPath(moon.ph));
@@ -3631,7 +3693,7 @@ function buildShareUrl() {
     else p.set("follow", ft.kind + ":" + ft.id);
   }
   if (!state.playing) p.set("play", "0");
-  if (Math.round(state.daysPerSec) !== 15) p.set("speed", String(Math.round(state.daysPerSec)));
+  if (Math.abs(state.daysPerSec - 15) > 1e-6) p.set("speed", state.daysPerSec >= 1 || state.daysPerSec <= -1 ? String(Math.round(state.daysPerSec)) : state.daysPerSec.toPrecision(4));
   if (!state.playing || Math.abs(state.simTimeMs - Date.now()) > 86400000) {
     const d = new Date(state.simTimeMs);
     const yyyy = d.getFullYear();
@@ -3779,7 +3841,7 @@ if (btnResetDefaults) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("on", on);
     });
-    if (typeof speedSlider !== "undefined" && speedSlider) speedSlider.value = "15";
+    if (typeof speedSlider !== "undefined" && speedSlider) speedSlider.value = String(sliderIndexFromSpeed(15));
     syncSpeedLabel();
     syncPlayIcon();
     syncHeaderMode();
