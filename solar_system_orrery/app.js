@@ -1556,27 +1556,47 @@ function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLi
       let g = tData[i00 + 1] * w00 + tData[i10 + 1] * w10 + tData[i01 + 1] * w01 + tData[i11 + 1] * w11;
       let b = tData[i00 + 2] * w00 + tData[i10 + 2] * w10 + tData[i01 + 2] * w01 + tData[i11 + 2] * w11;
 
-      // Composite drifting sunlit Earth clouds
+      // Composite evolving sunlit Earth clouds (latitude wind shear + two-layer cross-blend)
       if (cData) {
-        let uc = u - cloudDrift;
-        if (uc < 0) uc += 1;
-        const cfx = uc * cw - 0.5;
+        // cos(2*lat) > 0 near equator (westward trades), < 0 in mid-latitudes (eastward westerlies)
+        const latShear = Math.cos(lat * 2.0);
+        let uc1 = (u - daysJ2000 * (0.012 - 0.015 * latShear)) % 1;
+        if (uc1 < 0) uc1 += 1;
+        const cfx1 = uc1 * cw - 0.5;
         const cfy = v * ch - 0.5;
-        let cx0 = Math.floor(cfx);
+        let cx0 = Math.floor(cfx1);
         let cy0 = Math.floor(cfy);
-        const ctxf = cfx - cx0;
-        const ctyf = cfy - cy0;
+        const ctx1 = cfx1 - cx0;
+        const cty = cfy - cy0;
         cx0 = ((cx0 % cw) + cw) % cw;
         const cx1 = (cx0 + 1) % cw;
         if (cy0 < 0) cy0 = 0; else if (cy0 > chM1) cy0 = chM1;
         const cy1 = cy0 < chM1 ? cy0 + 1 : chM1;
-        const cv = (
-          cData[(cy0 * cw + cx0) * 4] * (1 - ctxf) * (1 - ctyf) +
-          cData[(cy0 * cw + cx1) * 4] * ctxf * (1 - ctyf) +
-          cData[(cy1 * cw + cx0) * 4] * (1 - ctxf) * ctyf +
-          cData[(cy1 * cw + cx1) * 4] * ctxf * ctyf
+        const cv1 = (
+          cData[(cy0 * cw + cx0) * 4] * (1 - ctx1) * (1 - cty) +
+          cData[(cy0 * cw + cx1) * 4] * ctx1 * (1 - cty) +
+          cData[(cy1 * cw + cx0) * 4] * (1 - ctx1) * cty +
+          cData[(cy1 * cw + cx1) * 4] * ctx1 * cty
         ) * (1 / 255);
-        const ca = cv > 0.08 ? Math.min(0.88, (cv - 0.08) * 1.05) : 0;
+
+        // Second counter-sheared layer offset in longitude so storm systems form & dissolve over days
+        let uc2 = (u + 0.37 - daysJ2000 * (0.0055 + 0.011 * latShear)) % 1;
+        if (uc2 < 0) uc2 += 1;
+        const cfx2 = uc2 * cw - 0.5;
+        let bx0 = Math.floor(cfx2);
+        const ctx2 = cfx2 - bx0;
+        bx0 = ((bx0 % cw) + cw) % cw;
+        const bx1 = (bx0 + 1) % cw;
+        const cv2 = (
+          cData[(cy0 * cw + bx0) * 4] * (1 - ctx2) * (1 - cty) +
+          cData[(cy0 * cw + bx1) * 4] * ctx2 * (1 - cty) +
+          cData[(cy1 * cw + bx0) * 4] * (1 - ctx2) * cty +
+          cData[(cy1 * cw + bx1) * 4] * ctx2 * cty
+        ) * (1 / 255);
+
+        // Soft blend + overlap boost for natural evolving fronts
+        const cv = Math.min(1, cv1 * 0.66 + cv2 * 0.34 + cv1 * cv2 * 0.25);
+        const ca = cv > 0.10 ? Math.min(0.88, (cv - 0.10) * 1.08) : 0;
         if (ca > 0) {
           r = r * (1 - ca) + 250 * ca;
           g = g * (1 - ca) + 252 * ca;
