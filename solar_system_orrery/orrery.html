@@ -263,82 +263,76 @@
     </div>
     <div class="about-sec">
       <h3>Spacecraft Surface Maps</h3>
-      <p>3D sunlit globe textures for the Sun, all eight planets, and Earth's Moon use <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> maps (CC BY 4.0, derived from NASA MESSENGER, Magellan, Blue Marble, LRO, Viking, Cassini, Voyager 2, and SDO data), paired with NASA/JPL <em>New Horizons</em> (Pluto, PIA11707) and <em>Dawn</em> (Ceres, PIA20354; Vesta, PIA17037) Public Domain global mosaics.</p>
-    </div>
-    <div class="about-sec">
-      <h3>Projection &amp; Scope</h3>
-      <p>Compressed modes use logarithmic radial spacing so inner and outer worlds remain legible together; <strong>True AU</strong> is 1:1 linear (0.04× to 250,000× zoom with sub-pixel adaptive curve subdivision). Orbit lines use a 3-tier grammar: solid for major planets, dashed for dwarf planets and asteroids, and icy-blue dotted for comets (with physically scaled anti-solar tails). Background stars, constellations, and the Milky Way sit on a viewport-locked infinite J2000 celestial sphere across 0°–180° Tilt and 0°–360° Spin, selectable between <strong>Stereographic</strong> (conformal default), <strong>Azimuthal Equidistant</strong>, and <strong>Orthographic</strong> (180° dome or two-pass 360° globe), alongside a Planetary or Sky-sphere ecliptic ring.</p>
+      <p>3D sunlit globe textures for the Sun, all eight planets, and Earth's Moon use <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0, incl. NASA MODIS Earth clouds), paired with NASA/JPL/USGS global mosaics (<em>Galileo</em>, <em>Voyager</em>, <em>Cassini</em>, <em>Dawn</em> &amp; <em>New Horizons</em>, Public Domain) for Pluto, Ceres, Vesta, and 13 planetary moons (Io, Europa, Ganymede, Callisto, Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus, Triton, and Charon).</p>
     </div>
   </div>
 </div>
 
-<div class="inspector" id="inspector">
+<!-- Floating Inspector -->
+<div class="inspector" id="inspector" role="region" aria-label="Object Inspector">
   <div class="insp-left">
-    <div class="insp-badge" id="inspBadge">⊕&#xFE0E;</div>
-    <div style="min-width:0;">
+    <div class="insp-badge" id="inspBadge"></div>
+    <div style="min-width:0">
       <div class="insp-title-row">
-        <span class="insp-title" id="inspName">Earth</span>
-        <span class="insp-kind" id="inspKind">Planet</span>
-        <button class="follow-btn" id="btnFollow" title="Track &amp; Follow" data-i18n-title="tipFollow">Follow</button>
+        <span class="insp-title" id="inspName"></span>
+        <span class="insp-kind" id="inspKind"></span>
+        <button class="follow-btn" id="btnFollow" data-i18n="follow">Follow</button>
       </div>
       <div class="insp-alias" id="inspAlias"></div>
-      <div class="insp-fact" id="inspFact">—</div>
+      <div class="insp-fact" id="inspFact"></div>
     </div>
   </div>
   <div class="insp-right">
     <div class="insp-metrics">
-      <div>
-        <div class="metric-val" id="inspM1Val">—</div>
-        <div class="metric-lbl" id="inspM1Lbl">Sun Dist</div>
-      </div>
-      <div>
-        <div class="metric-val" id="inspM2Val">—</div>
-        <div class="metric-lbl" id="inspM2Lbl">Ecl. Lon</div>
-      </div>
-      <div>
-        <div class="metric-val glyph-val" id="inspM3Val">—</div>
-        <div class="metric-lbl" id="inspM3Lbl">IAU Sky</div>
-      </div>
+      <div><div class="metric-val" id="inspM1Val"></div><div class="metric-lbl" id="inspM1Lbl"></div></div>
+      <div><div class="metric-val" id="inspM2Val"></div><div class="metric-lbl" id="inspM2Lbl"></div></div>
+      <div><div class="metric-val" id="inspM3Val"></div><div class="metric-lbl" id="inspM3Lbl"></div></div>
     </div>
-    <button class="close-btn" id="btnCloseInsp" aria-label="Close">×</button>
+    <button class="close-btn" id="btnCloseInsp" aria-label="Close">&times;</button>
   </div>
 </div>
 
+<!-- Bottom Floating Control Dock -->
 <div class="hud-bottom">
   <div class="controls-row">
-    <button class="play-btn" id="btnPlay" title="Play / Pause" data-i18n-title="tipPlay" aria-label="Play or Pause">
-      <svg id="playIcon" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+    <button class="play-btn" id="btnPlay" aria-label="Play / Pause">
+      <svg id="playIcon" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
     </button>
     <div class="speed-wrap">
       <div class="speed-header">
-        <span data-i18n="speed">Orbital Speed</span>
-        <span class="speed-badge" id="speedLabel">+15 d/s</span>
+        <span data-i18n="speed">Speed</span>
+        <span class="speed-badge" id="speedLabel">15 d/s</span>
       </div>
-      <input type="range" id="speedSlider" min="-180" max="180" step="1" value="15">
+      <input type="range" id="speedSlider" min="-180" max="180" step="1" value="15" aria-label="Simulation Speed" />
     </div>
   </div>
   <div class="row-between">
     <div class="chip-group">
       <button class="dock-btn" id="btnToday" data-i18n="today">Today</button>
-      <div class="zoom-seg">
-        <button id="btnZoomOut" aria-label="Zoom Out">−</button>
-        <button id="btnZoomIn" aria-label="Zoom In">+</button>
+      <div class="date-stepper">
+        <button class="step-btn" id="btnPrevDay" aria-label="Previous Day">&lsaquo;</button>
+        <input type="date" id="datePicker" aria-label="Simulation Date" />
+        <button class="step-btn" id="btnNextDay" aria-label="Next Day">&rsaquo;</button>
       </div>
     </div>
-    <div class="date-stepper">
-      <button class="step-btn" id="btnPrevDay" title="Previous Day" data-i18n-title="tipPrev" aria-label="Previous Day">‹</button>
-      <input type="date" id="datePicker">
-      <button class="step-btn" id="btnNextDay" title="Next Day" data-i18n-title="tipNext" aria-label="Next Day">›</button>
+    <div class="zoom-seg">
+      <button id="btnZoomOut" aria-label="Zoom Out">&minus;</button>
+      <button id="btnZoomIn" aria-label="Zoom In">+</button>
     </div>
   </div>
 </div>
 
-<script src="./i18n.js"></script>
-<script src="./catalog.js"></script>
-<script src="./stars.js"></script>
-<script src="./asteroids.js"></script>
-<script src="./ephemeris.js"></script>
-<script src="./textures.js"></script>
-<script src="./app.js"></script>
+<script src="i18n.js"></script>
+<script src="catalog.js"></script>
+<script src="stars.js"></script>
+<script src="asteroids.js"></script>
+<script src="ephemeris.js"></script>
+<script src="textures.js"></script>
+<script src="app.js"></script>
+<script>
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+}
+</script>
 </body>
 </html>

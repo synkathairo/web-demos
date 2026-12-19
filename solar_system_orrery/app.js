@@ -182,7 +182,7 @@ const state = {
   targetZoom: null,
   zoom: (() => {
     const z = Number(urlParams.get("zoom"));
-    return (urlParams.has("zoom") && isFinite(z) && z > 0) ? Math.max(0.04, Math.min(1500000, z)) : 1.0;
+    return (urlParams.has("zoom") && isFinite(z) && z > 0) ? Math.max(0.04, Math.min(10000000, z)) : 1.0;
   })(),
   panX: 0,
   panY: 0,
@@ -273,7 +273,7 @@ function minZoomForMode() {
 }
 function maxZoomForMode() {
   if (state.orbitMode !== "true") return 18.0;
-  return state.view === "inner" ? 200000.0 : 1500000.0;
+  return state.view === "inner" ? 1500000.0 : 10000000.0;
 }
 
 const belt = [];
@@ -490,9 +490,11 @@ function idealFollowZoom(kind, id) {
   if (kind === "submoon") {
     const sm = PLANET_MOONS.find(m => m.id === id);
     if (sm && sm.parent === "mars") return inner ? 4500 : 35000;
-    if (sm && sm.parent === "pluto") return 55000;
-    return 420;
+    if (sm && (sm.id === "mimas" || sm.id === "enceladus")) return 180000;
+    if (sm && (sm.id === "tethys" || sm.id === "dione" || sm.id === "rhea" || sm.id === "iapetus" || sm.id === "charon")) return 80000;
+    return 35000;
   }
+  if (id === "ceres" || id === "vesta") return inner ? 18000 : 120000;
   if (id === "jupiter") return 260;
   if (id === "saturn") return 320;
   if (id === "uranus" || id === "neptune") return 560;
@@ -1337,19 +1339,33 @@ let lastHudSync = 0;
 // ---- 3D Textured Sphere Engine (Real Spacecraft Maps + Day/Night Terminator) ----
 const TEX_CACHE = {};
 const BODY_SPIN_DATA = {
-  sun:     { obliq: 7.25,   poleLon: 165.8, rotDays: 25.38,       spin0: 0,      emissive: true },
-  mercury: { obliq: 0.03,   poleLon: 0,     rotDays: 58.6462,     spin0: 329.5 },
-  venus:   { obliq: 177.36, poleLon: 300,   rotDays: -4.0,        spin0: 160.2 },
-  earth:   { obliq: 23.439, poleLon: 90.0,  rotDays: 0.99726968,  spin0: 280.4606, atmo: [105, 175, 255] },
-  moon:    { obliq: 1.54,   poleLon: 0,     rotDays: 27.32166,    spin0: 0,      tidal: true },
-  mars:    { obliq: 25.19,  poleLon: 352.9, rotDays: 1.02595675,  spin0: 176.63, atmo: [235, 145, 100] },
-  jupiter: { obliq: 3.13,   poleLon: 247.8, rotDays: 0.41354,     spin0: 284.95 },
-  saturn:  { obliq: 26.73,  poleLon: 79.5,  rotDays: 0.44401,     spin0: 38.9 },
-  uranus:  { obliq: 97.77,  poleLon: 167.0, rotDays: -0.71833,    spin0: 203.81 },
-  neptune: { obliq: 28.32,  poleLon: 42.1,  rotDays: 0.67125,     spin0: 253.18 },
-  pluto:   { obliq: 122.53, poleLon: 228.0, rotDays: -6.38723,    spin0: 180.0 },
-  ceres:   { obliq: 4.0,    poleLon: 331.0, rotDays: 0.3781,      spin0: 170.0 },
-  vesta:   { obliq: 29.0,   poleLon: 100.0, rotDays: 0.2226,      spin0: 285.0 }
+  sun:       { obliq: 7.25,   poleLon: 165.8, rotDays: 25.38,       spin0: 0,      emissive: true },
+  mercury:   { obliq: 0.03,   poleLon: 0,     rotDays: 58.6462,     spin0: 329.5 },
+  venus:     { obliq: 177.36, poleLon: 300,   rotDays: -4.0,        spin0: 160.2 },
+  earth:     { obliq: 23.439, poleLon: 90.0,  rotDays: 0.99726968,  spin0: 280.4606, precDegPerYr: -0.0139686, clouds: "earth_clouds", atmo: [105, 175, 255] },
+  moon:      { obliq: 1.54,   poleLon: 0,     rotDays: 27.32166,    spin0: 0,      tidal: true },
+  mars:      { obliq: 25.19,  poleLon: 352.9, rotDays: 1.02595675,  spin0: 176.63, atmo: [235, 145, 100] },
+  jupiter:   { obliq: 3.13,   poleLon: 247.8, rotDays: 0.41354,     spin0: 284.95 },
+  saturn:    { obliq: 26.73,  poleLon: 79.5,  rotDays: 0.44401,     spin0: 38.9 },
+  uranus:    { obliq: 97.77,  poleLon: 167.0, rotDays: -0.71833,    spin0: 203.81 },
+  neptune:   { obliq: 28.32,  poleLon: 42.1,  rotDays: 0.67125,     spin0: 253.18 },
+  pluto:     { obliq: 122.53, poleLon: 228.0, rotDays: -6.38723,    spin0: 180.0 },
+  ceres:     { obliq: 4.0,    poleLon: 331.0, rotDays: 0.3781,      spin0: 170.0 },
+  vesta:     { obliq: 29.0,   poleLon: 100.0, rotDays: 0.2226,      spin0: 285.0 },
+  // 13 Spacecraft-mapped planetary moons (tidally locked)
+  io:        { obliq: 3.13,   poleLon: 247.8, rotDays: 1.769138,    spin0: 0,      tidal: true, moon: true },
+  europa:    { obliq: 3.13,   poleLon: 247.8, rotDays: 3.551181,    spin0: 0,      tidal: true, moon: true },
+  ganymede:  { obliq: 3.13,   poleLon: 247.8, rotDays: 7.154553,    spin0: 0,      tidal: true, moon: true },
+  callisto:  { obliq: 3.13,   poleLon: 247.8, rotDays: 16.689018,   spin0: 0,      tidal: true, moon: true },
+  mimas:     { obliq: 26.73,  poleLon: 79.5,  rotDays: 0.942422,    spin0: 0,      tidal: true, moon: true },
+  enceladus: { obliq: 26.73,  poleLon: 79.5,  rotDays: 1.370218,    spin0: 0,      tidal: true, moon: true },
+  tethys:    { obliq: 26.73,  poleLon: 79.5,  rotDays: 1.887802,    spin0: 0,      tidal: true, moon: true },
+  dione:     { obliq: 26.73,  poleLon: 79.5,  rotDays: 2.736915,    spin0: 0,      tidal: true, moon: true },
+  rhea:      { obliq: 26.73,  poleLon: 79.5,  rotDays: 4.518212,    spin0: 0,      tidal: true, moon: true },
+  titan:     { obliq: 26.73,  poleLon: 79.5,  rotDays: 15.945421,   spin0: 0,      tidal: true, moon: true, atmo: [232, 178, 92] },
+  iapetus:   { obliq: 17.3,   poleLon: 139.0, rotDays: 79.3215,     spin0: 0,      tidal: true, moon: true },
+  triton:    { obliq: 156.8,  poleLon: 42.1,  rotDays: -5.876854,   spin0: 0,      tidal: true, moon: true },
+  charon:    { obliq: 122.53, poleLon: 228.0, rotDays: -6.38723,    spin0: 0,      tidal: true, moon: true }
 };
 
 (function preloadPlanetTextures() {
@@ -1377,13 +1393,14 @@ function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLi
   const tex = TEX_CACHE[id];
   const sp = BODY_SPIN_DATA[id];
   if (!tex || !sp) return false;
-  const minR = sp.emissive ? 7.5 : 5.5;
+  const minR = sp.emissive ? 7.5 : (sp.moon ? 3.5 : 5.5);
   if (pr < minR) return false;
-  const fade = Math.min(1, (pr - minR) / 4.5);
+  if (sx + pr < -24 || sx - pr > (window.innerWidth || 2000) + 24 || sy + pr < -24 || sy - pr > (window.innerHeight || 2000) + 24) return false;
+  const fade = Math.min(1, (pr - minR) / (sp.moon ? 3.5 : 4.5));
   if (fade <= 0.01) return false;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const side = Math.min(96, Math.max(24, Math.ceil(pr * 2 * dpr)));
+  const side = Math.min(220, Math.max(24, Math.ceil(pr * 2 * dpr)));
   if (!_sphereCvs) {
     _sphereCvs = document.createElement("canvas");
     _sphereCtx = _sphereCvs.getContext("2d");
@@ -1399,37 +1416,39 @@ function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLi
   const yaw = state.yawDeg * DEG2RAD, tilt = state.tiltDeg * DEG2RAD;
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
-  // Columns of R_cam^T (maps screen right=nx, screen up=ny, toward-eye=nz -> ecliptic wx,wy,wz):
   const m00 = cosY,  m01 = -sinY * cosT, m02 = sinY * sinT;
   const m10 = sinY,  m11 =  cosY * cosT, m12 = -cosY * sinT;
   const m20 = 0,     m21 =  sinT,        m22 = cosT;
 
-  // Body pole basis (obliquity tilted toward poleLon in ecliptic plane)
+  // Rotation & axial precession at current simTimeMs
+  const daysJ2000 = toJD(state.simTimeMs) - 2451545.0;
+  const precDeg = sp.precDegPerYr ? sp.precDegPerYr * (daysJ2000 / 365.25) : 0;
+
+  // Body pole basis (obliquity tilted toward precessed poleLon in ecliptic plane)
   const ob = sp.obliq * DEG2RAD;
-  const pl = sp.poleLon * DEG2RAD;
+  const pl = (sp.poleLon + precDeg) * DEG2RAD;
   const cosO = Math.cos(ob), sinO = Math.sin(ob);
   const cosP = Math.cos(pl), sinP = Math.sin(pl);
-  // Body North Pole in ecliptic coords:
   const pnx = sinO * cosP, pny = sinO * sinP, pnz = cosO;
-  // Body local X axis (perpendicular to pole, in direction of poleLon tilted down):
   const bxx = cosO * cosP, bxy = cosO * sinP, bxz = -sinO;
-  // Body local Y axis = pole x bx:
   const byx = pny * bxz - pnz * bxy;
   const byy = pnz * bxx - pnx * bxz;
   const byz = pnx * bxy - pny * bxx;
 
-  // Rotation angle at current simTimeMs
-  const daysJ2000 = toJD(state.simTimeMs) - 2451545.0;
   let spinRad;
   if (sp.tidal && tidalLonRad !== undefined) {
-    // Near side (u=0.5, lon=0) faces Earth (direction = tidalLonRad + Math.PI)
     spinRad = tidalLonRad + Math.PI;
   } else {
     spinRad = (sp.spin0 * DEG2RAD) + (daysJ2000 / sp.rotDays) * Math.PI * 2;
   }
 
   const out = _sphereImg.data;
-  const tData = tex.data, tw = tex.w, th = tex.h;
+  const tData = tex.data, tw = tex.w, th = tex.h, thM1 = th - 1;
+  const cloudTex = sp.clouds ? TEX_CACHE[sp.clouds] : null;
+  const cData = cloudTex ? cloudTex.data : null;
+  const cw = cloudTex ? cloudTex.w : 0, ch = cloudTex ? cloudTex.h : 0, chM1 = ch - 1;
+  const cloudDrift = cloudTex ? ((daysJ2000 * 0.014) % 1 + 1) % 1 : 0;
+
   const half = side * 0.5;
   const invHalf = 1 / half;
   const inv2Pi = 1 / (Math.PI * 2);
@@ -1451,75 +1470,100 @@ function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLi
         continue;
       }
       const nz = Math.sqrt(1.0 - r2);
-      // World ecliptic normal
       const wx = m00 * nx + m01 * ny + m02 * nz;
       const wy = m10 * nx + m11 * ny + m12 * nz;
       const wz = m20 * nx + m21 * ny + m22 * nz;
 
-      // Body-frame coordinates
       const bx = wx * bxx + wy * bxy + wz * bxz;
       const by = wx * byx + wy * byy + wz * byz;
       const bz = wx * pnx + wy * pny + wz * pnz;
 
-      const lat = Math.asin(Math.max(-1, Math.min(1, bz)));
+      const lat = Math.asin(bz < -1 ? -1 : (bz > 1 ? 1 : bz));
       let lon = Math.atan2(by, bx) - spinRad;
       let u = (lon * inv2Pi + 0.5) % 1;
       if (u < 0) u += 1;
       const v = 0.5 - lat * invPi;
 
-      const tx = Math.min(tw - 1, Math.max(0, (u * tw) | 0));
-      const ty = Math.min(th - 1, Math.max(0, (v * th) | 0));
-      const ti = (ty * tw + tx) * 4;
-      let r = tData[ti], g = tData[ti + 1], b = tData[ti + 2];
+      // Bilinear texture lookup (horizontal wrap, vertical clamp)
+      const fx = u * tw - 0.5;
+      const fy = v * th - 0.5;
+      let x0 = Math.floor(fx);
+      let y0 = Math.floor(fy);
+      const tx = fx - x0;
+      const ty = fy - y0;
+      x0 = ((x0 % tw) + tw) % tw;
+      const x1 = (x0 + 1) % tw;
+      if (y0 < 0) y0 = 0; else if (y0 > thM1) y0 = thM1;
+      const y1 = y0 < thM1 ? y0 + 1 : thM1;
 
-      if (isEmissive) {
-        const limb = 0.62 + 0.38 * Math.pow(nz, 0.52);
-        r = Math.min(255, r * limb * 1.08);
-        g = Math.min(255, g * limb * 1.04);
-        b = Math.min(255, b * limb * 0.98);
-      } else {
-        const ndotl = wx * sunDirX + wy * sunDirY + wz * sunDirZ;
-        // Smooth twilight + day/night curve
-        let shade;
-        if (ndotl <= -0.14) {
-          shade = amb;
-        } else if (ndotl < 0.08) {
-          const t = (ndotl + 0.14) / 0.22;
-          const s = t * t * (3 - 2 * t);
-          shade = amb + s * (0.28 - amb);
-        } else {
-          shade = 0.28 + 0.78 * Math.pow(Math.min(1, (ndotl - 0.08) / 0.92), 0.74);
-        }
-        r *= shade;
-        g *= shade;
-        b *= shade;
-        // Subtle atmospheric limb glow on sunlit edge (Earth / Mars)
-        if (atmo && ndotl > -0.1) {
-          const rim = Math.pow(1 - nz, 2.4) * Math.max(0, Math.min(1, (ndotl + 0.1) * 1.4)) * 0.45;
-          r += atmo[0] * rim;
-          g += atmo[1] * rim;
-          b += atmo[2] * rim;
+      const i00 = (y0 * tw + x0) * 4;
+      const i10 = (y0 * tw + x1) * 4;
+      const i01 = (y1 * tw + x0) * 4;
+      const i11 = (y1 * tw + x1) * 4;
+      const w00 = (1 - tx) * (1 - ty);
+      const w10 = tx * (1 - ty);
+      const w01 = (1 - tx) * ty;
+      const w11 = tx * ty;
+
+      let r = tData[i00] * w00 + tData[i10] * w10 + tData[i01] * w01 + tData[i11] * w11;
+      let g = tData[i00 + 1] * w00 + tData[i10 + 1] * w10 + tData[i01 + 1] * w01 + tData[i11 + 1] * w11;
+      let b = tData[i00 + 2] * w00 + tData[i10 + 2] * w10 + tData[i01 + 2] * w01 + tData[i11 + 2] * w11;
+
+      // Composite drifting sunlit Earth clouds
+      if (cData) {
+        let uc = u - cloudDrift;
+        if (uc < 0) uc += 1;
+        const cfx = uc * cw - 0.5;
+        const cfy = v * ch - 0.5;
+        let cx0 = Math.floor(cfx);
+        let cy0 = Math.floor(cfy);
+        const ctxf = cfx - cx0;
+        const ctyf = cfy - cy0;
+        cx0 = ((cx0 % cw) + cw) % cw;
+        const cx1 = (cx0 + 1) % cw;
+        if (cy0 < 0) cy0 = 0; else if (cy0 > chM1) cy0 = chM1;
+        const cy1 = cy0 < chM1 ? cy0 + 1 : chM1;
+        const cv = (
+          cData[(cy0 * cw + cx0) * 4] * (1 - ctxf) * (1 - ctyf) +
+          cData[(cy0 * cw + cx1) * 4] * ctxf * (1 - ctyf) +
+          cData[(cy1 * cw + cx0) * 4] * (1 - ctxf) * ctyf +
+          cData[(cy1 * cw + cx1) * 4] * ctxf * ctyf
+        ) * (1 / 255);
+        const ca = cv > 0.08 ? Math.min(0.88, (cv - 0.08) * 1.05) : 0;
+        if (ca > 0) {
+          r = r * (1 - ca) + 250 * ca;
+          g = g * (1 - ca) + 252 * ca;
+          b = b * (1 - ca) + 255 * ca;
         }
       }
-      // Subtle edge AA
-      const edgeA = r2 > 0.92 ? Math.max(0, Math.min(1, (1 - r2) / 0.08)) : 1;
-      out[o] = r > 255 ? 255 : r;
-      out[o + 1] = g > 255 ? 255 : g;
-      out[o + 2] = b > 255 ? 255 : b;
-      out[o + 3] = (255 * edgeA) | 0;
+
+      if (isEmissive) {
+        const limb = 0.62 + 0.38 * Math.pow(nz, 0.45);
+        r *= limb; g *= limb; b *= limb;
+      } else {
+        const ndl = wx * sunDirX + wy * sunDirY + wz * sunDirZ;
+        const diff = ndl > -0.14 ? Math.max(0, (ndl + 0.14) / 1.14) : 0;
+        const lit = amb + (1 - amb) * Math.pow(diff, 0.85);
+        r *= lit; g *= lit; b *= lit;
+        if (atmo && ndl > -0.2) {
+          const fres = Math.pow(1 - nz, 3.0) * Math.max(0, ndl + 0.2) * 0.55;
+          r = Math.min(255, r + atmo[0] * fres);
+          g = Math.min(255, g + atmo[1] * fres);
+          b = Math.min(255, b + atmo[2] * fres);
+        }
+      }
+
+      out[o] = r;
+      out[o + 1] = g;
+      out[o + 2] = b;
+      const edgeA = r2 > 0.94 ? Math.max(0, (1.0 - r2) / 0.06) : 1.0;
+      out[o + 3] = (edgeA * fade * 255) | 0;
     }
   }
 
   _sphereCtx.putImageData(_sphereImg, 0, 0);
-  ctx.save();
-  ctx.globalAlpha = fade;
-  ctx.beginPath();
-  ctx.arc(sx, sy, pr, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.imageSmoothingEnabled = true;
   ctx.drawImage(_sphereCvs, sx - pr, sy - pr, pr * 2, pr * 2);
-  ctx.restore();
-  return fade >= 0.99;
+  return true;
 }
 
 function render(now) {
@@ -2740,16 +2784,19 @@ function render(now) {
       }
       const off = subMoonOffsetAU(m, state.simTimeMs);
       const mp = project3D(rb.wx3 + off.xAU * pxPerAU, rb.wy3 + off.yAU * pxPerAU, rb.wz3 + off.zAU * pxPerAU);
-      const mr = useTrueSizes ? Math.max(1.0, m.physRadiusAU * pxPerAU) : (state.view === "inner" ? 2.0 : 1.7);
+      const baseMr = (state.view === "inner" ? 2.1 : 1.8) * Math.min(12, Math.max(zoomScale, Math.pow(Math.max(1, state.zoom), 0.28)));
+      const mr = useTrueSizes ? Math.max(1.0, m.physRadiusAU * pxPerAU) : Math.min(mOrb * 0.34, baseMr);
       const mx = cx + mp.sx, my = cy + mp.sy;
+      const pDist = Math.hypot(rb.x3, rb.y3, rb.z3) || 1;
+      const tidalLonRad = Math.atan2(off.yAU, off.xAU);
       renderedSubMoons.push({ m, x: mx, y: my, r: mr });
-      out.push({ m, mx, my, mr, mOrb, isSelM, depth: mp.depth });
+      out.push({ m, mx, my, mr, mOrb, isSelM, depth: mp.depth, sdx: -rb.x3 / pDist, sdy: -rb.y3 / pDist, sdz: -rb.z3 / pDist, tidalLonRad });
     }
     return out;
   }
 
   function drawSubMoonDot(item) {
-    const { m, mx, my, mr, mOrb, isSelM } = item;
+    const { m, mx, my, mr, mOrb, isSelM, sdx, sdy, sdz, tidalLonRad } = item;
     if (isSelM) {
       ctx.strokeStyle = theme.accent;
       ctx.lineWidth = 1.15;
@@ -2761,6 +2808,9 @@ function render(now) {
     ctx.beginPath();
     ctx.arc(mx, my, mr, 0, Math.PI * 2);
     ctx.fill();
+    if (state.showTextures && state.planetShading !== "flat") {
+      drawTexturedSphere(ctx, m.id, mx, my, mr, sdx, sdy, sdz, theme.isLight, tidalLonRad);
+    }
     if ((state.labelMode !== "off" && mOrb >= 20) || isSelM) {
       ctx.font = state.lang === "el" ? '500 9.5px "Helvetica Neue", "Lucida Grande", "Arial", sans-serif' : '500 9.5px "Avenir Next", -apple-system, sans-serif';
       ctx.fillStyle = isSelM ? theme.accent : theme.textMuted;
