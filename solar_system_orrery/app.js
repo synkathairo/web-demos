@@ -37,7 +37,7 @@ if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
 }
 const initSpeed = urlParams.has("speed") && isFinite(Number(urlParams.get("speed")))
   ? Math.max(-365, Math.min(365, Number(urlParams.get("speed"))))
-  : 15;
+  : 3;
 
 const I18N_MAP = (typeof window !== "undefined" && window.ORRERY_I18N) ? window.ORRERY_I18N : null;
 const I18N_KEYS = I18N_MAP ? Object.keys(I18N_MAP) : ["en"];
@@ -1556,47 +1556,27 @@ function drawTexturedSphere(ctx, id, sx, sy, pr, sunDirX, sunDirY, sunDirZ, isLi
       let g = tData[i00 + 1] * w00 + tData[i10 + 1] * w10 + tData[i01 + 1] * w01 + tData[i11 + 1] * w11;
       let b = tData[i00 + 2] * w00 + tData[i10 + 2] * w10 + tData[i01 + 2] * w01 + tData[i11 + 2] * w11;
 
-      // Composite evolving sunlit Earth clouds (latitude wind shear + two-layer cross-blend)
+      // Composite clean single-layer drifting sunlit Earth clouds (NASA MODIS)
       if (cData) {
-        // cos(2*lat) > 0 near equator (westward trades), < 0 in mid-latitudes (eastward westerlies)
-        const latShear = Math.cos(lat * 2.0);
-        let uc1 = (u - daysJ2000 * (0.012 - 0.015 * latShear)) % 1;
-        if (uc1 < 0) uc1 += 1;
-        const cfx1 = uc1 * cw - 0.5;
+        let uc = u - cloudDrift;
+        if (uc < 0) uc += 1;
+        const cfx = uc * cw - 0.5;
         const cfy = v * ch - 0.5;
-        let cx0 = Math.floor(cfx1);
+        let cx0 = Math.floor(cfx);
         let cy0 = Math.floor(cfy);
-        const ctx1 = cfx1 - cx0;
-        const cty = cfy - cy0;
+        const ctxf = cfx - cx0;
+        const ctyf = cfy - cy0;
         cx0 = ((cx0 % cw) + cw) % cw;
         const cx1 = (cx0 + 1) % cw;
         if (cy0 < 0) cy0 = 0; else if (cy0 > chM1) cy0 = chM1;
         const cy1 = cy0 < chM1 ? cy0 + 1 : chM1;
-        const cv1 = (
-          cData[(cy0 * cw + cx0) * 4] * (1 - ctx1) * (1 - cty) +
-          cData[(cy0 * cw + cx1) * 4] * ctx1 * (1 - cty) +
-          cData[(cy1 * cw + cx0) * 4] * (1 - ctx1) * cty +
-          cData[(cy1 * cw + cx1) * 4] * ctx1 * cty
+        const cv = (
+          cData[(cy0 * cw + cx0) * 4] * (1 - ctxf) * (1 - ctyf) +
+          cData[(cy0 * cw + cx1) * 4] * ctxf * (1 - ctyf) +
+          cData[(cy1 * cw + cx0) * 4] * (1 - ctxf) * ctyf +
+          cData[(cy1 * cw + cx1) * 4] * ctxf * ctyf
         ) * (1 / 255);
-
-        // Second counter-sheared layer offset in longitude so storm systems form & dissolve over days
-        let uc2 = (u + 0.37 - daysJ2000 * (0.0055 + 0.011 * latShear)) % 1;
-        if (uc2 < 0) uc2 += 1;
-        const cfx2 = uc2 * cw - 0.5;
-        let bx0 = Math.floor(cfx2);
-        const ctx2 = cfx2 - bx0;
-        bx0 = ((bx0 % cw) + cw) % cw;
-        const bx1 = (bx0 + 1) % cw;
-        const cv2 = (
-          cData[(cy0 * cw + bx0) * 4] * (1 - ctx2) * (1 - cty) +
-          cData[(cy0 * cw + bx1) * 4] * ctx2 * (1 - cty) +
-          cData[(cy1 * cw + bx0) * 4] * (1 - ctx2) * cty +
-          cData[(cy1 * cw + bx1) * 4] * ctx2 * cty
-        ) * (1 / 255);
-
-        // Soft blend + overlap boost for natural evolving fronts
-        const cv = Math.min(1, cv1 * 0.66 + cv2 * 0.34 + cv1 * cv2 * 0.25);
-        const ca = cv > 0.10 ? Math.min(0.88, (cv - 0.10) * 1.08) : 0;
+        const ca = cv > 0.14 ? Math.min(0.86, (cv - 0.14) * 1.12) : 0;
         if (ca > 0) {
           r = r * (1 - ca) + 250 * ca;
           g = g * (1 - ca) + 252 * ca;
@@ -3713,7 +3693,7 @@ function buildShareUrl() {
     else p.set("follow", ft.kind + ":" + ft.id);
   }
   if (!state.playing) p.set("play", "0");
-  if (Math.abs(state.daysPerSec - 15) > 1e-6) p.set("speed", state.daysPerSec >= 1 || state.daysPerSec <= -1 ? String(Math.round(state.daysPerSec)) : state.daysPerSec.toPrecision(4));
+  if (Math.abs(state.daysPerSec - 3) > 1e-6) p.set("speed", state.daysPerSec >= 1 || state.daysPerSec <= -1 ? String(Math.round(state.daysPerSec)) : state.daysPerSec.toPrecision(4));
   if (!state.playing || Math.abs(state.simTimeMs - Date.now()) > 86400000) {
     const d = new Date(state.simTimeMs);
     const yyyy = d.getFullYear();
@@ -3810,7 +3790,7 @@ const btnResetDefaults = document.getElementById("btnResetDefaults");
 if (btnResetDefaults) {
   btnResetDefaults.addEventListener("click", () => {
     state.playing = true;
-    state.daysPerSec = 15;
+    state.daysPerSec = 3;
     state.view = "full";
     state.zoom = 1.0;
     state.panX = 0;
@@ -3861,7 +3841,7 @@ if (btnResetDefaults) {
       const el = document.getElementById(id);
       if (el) el.classList.toggle("on", on);
     });
-    if (typeof speedSlider !== "undefined" && speedSlider) speedSlider.value = String(sliderIndexFromSpeed(15));
+    if (typeof speedSlider !== "undefined" && speedSlider) speedSlider.value = String(sliderIndexFromSpeed(3));
     syncSpeedLabel();
     syncPlayIcon();
     syncHeaderMode();
